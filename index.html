@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Gran Premio 2026</title>
+<meta name="claude:search" content="Juego de carreras de Fórmula 1 en 3D para el navegador, en español. Se elige equipo y piloto de la temporada 2026 y se corre en Suzuka, Mónaco, Monza, Interlagos o Las Vegas, en carrera rápida o campeonato. Tiene clasificación, boxes, lluvia, impulso de energía y daños. Se juega con teclado, joystick o pantalla táctil.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="lienzo" aria-label="Vista 3D del juego"></canvas>
+<main id="menu"></main>
+<section id="hud" hidden>
+  <div id="torre"></div>
+  <div id="centro"><div id="vueltaN"></div><div id="tiempos"></div></div>
+  <div id="der"><canvas id="mapa" width="300" height="300"></canvas><div id="clima"></div></div>
+  <div id="semaforo" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="aviso" role="status"></div>
+  <div id="tablero">
+    <div id="rpm"><b></b></div>
+    <div id="vel"><strong>0</strong><span>km/h</span><em>N</em></div>
+    <label>Energía<div class="barra" id="bat"><b></b></div></label>
+    <label id="lgoma">Goma<div class="barra" id="desg"><b></b></div></label>
+    <label>Daño<div class="barra" id="dano"><b></b></div></label>
+  </div>
+  <div id="pbox"><button id="bbox" type="button">Boxes</button><div id="gomas"></div></div>
+  <div id="bots"><button id="bcam" type="button">Cámara</button><button id="brep" type="button">Reponer</button><button id="bpau" type="button">Pausa</button></div>
+  <div id="tactil" hidden>
+    <button data-m="izq" type="button" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-m="der" type="button" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button>
+    <button data-m="impulso" type="button">Impulso</button><button data-m="freno" type="button">Freno</button><button data-m="acel" type="button">Acelerar</button>
+  </div>
+</section>
+<div id="capa" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
