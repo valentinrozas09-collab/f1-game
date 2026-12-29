@@ -180,3 +180,10 @@ export function crearPista(cfg, mapa = null) {
   T.lin = (a, s) => { const u = mod(s, L) / ds, i = Math.floor(u) % n, q = u - Math.floor(u); return a[i] + (a[(i + 1) % n] - a[i]) * q; };
   return T;
 }
+
+/** Curvas del circuito en orden: dónde empiezan (m), giro total (rad, + izquierda) y velocidad mínima (m/s). Las que se hacen a fondo no cuentan. */
+export function curvas(P) {
+  const L = [], f = i => Math.abs(P.k[i]) > .0032 ? Math.sign(P.k[i]) : 0; let i0 = 0; while (i0 < P.n && f(i0)) i0++;
+  for (let j = 0; j < P.n;) { const i = (i0 + j) % P.n, s = f(i); if (!s) { j++; continue; } let g = 0, v = 1e3, m = 0, hueco = 0; while (j + m < P.n) { const q = (i + m) % P.n; if (f(q) === -s) break; hueco = f(q) ? 0 : hueco + P.ds; if (hueco > 22) break; g += P.k[q] * P.ds; v = Math.min(v, P.vref[q]); m++; } if (Math.abs(g) > .3 && v < 88) L.push({ s: i * P.ds, fin: (i + m) * P.ds, g, v }); j += Math.max(1, m); }
+  return L.sort((a, b) => a.s - b.s);
+}

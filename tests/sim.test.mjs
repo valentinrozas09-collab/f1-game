@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { CIRCUITOS, EQUIPOS } from '../js/data.js';
-import { crearPista } from '../js/track.js';
+import { crearPista, curvas } from '../js/track.js';
 import { Auto, Carrera, vueltaSola } from '../js/sim.js';
 let sem = 7; const azar = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
 const f = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
@@ -11,6 +11,7 @@ const autos = () => EQUIPOS.flatMap((e, i) => e.pilotos.map(p => new Auto(e, p, 
 for (const cfg of CIRCUITOS.filter(c => !process.argv[2] || c.id === process.argv[2])) {
   const P = crearPista(cfg, JSON.parse(readFileSync(new URL(`../mapas/${cfg.id}.json`, import.meta.url))));
   assert(Math.abs(P.L - cfg.largo) / cfg.largo < .02, 'largo');
+  const cu = curvas(P); assert(cu.length >= 8 && cu.every((c, i) => c.fin > c.s && Number.isFinite(c.g + c.v) && (!i || c.s > cu[i - 1].s)), 'cartel de curvas');
   const q = EQUIPOS.map(e => vueltaSola(P, e, e.pilotos[0], { dificultad: 'dificil' }, 0, azar));
   console.log(`\n${cfg.nombre} L=${P.L.toFixed(0)} pole=${f(q[0])} último=${f(q[10])} mojado=${f(vueltaSola(P, EQUIPOS[0], EQUIPOS[0].pilotos[0], { dificultad: 'dificil' }, .9, azar))} radio mín=${(1 / Math.max(...P.k.map(Math.abs))).toFixed(1)}`);
   assert(q[10] > q[0]);

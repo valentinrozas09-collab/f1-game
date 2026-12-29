@@ -30,17 +30,15 @@ export function fachada(tipo, luz, noche) {
     if (tipo === 1 && !luz) for (let j = 0; j < 4; j++) { const y = j * 64; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y + 58, w, 6); g.fillStyle = '#e8e4db'; g.fillRect(0, y + 52, w, 6); g.fillStyle = 'rgba(60,70,80,.4)'; for (let x = 0; x < w; x += 5) g.fillRect(x, y + 38, 1.5, 14); g.fillRect(0, y + 37, w, 2); }
   });
 }
-/** Árboles pintados en una lámina 3x1: copa redonda, conífera y palmera. */
-export function arboles() {
-  const t = lienzo(1536, 512, (g) => { g.scale(2, 2);
-    const hoja = (x, y, r, l, tono, n = 1) => { g.fillStyle = `hsl(${tono + R() * 16 - 8},${24 + R() * 18}%,${l}%)`; g.beginPath(); g.ellipse(x, y, r, r * (.6 + R() * .4) * n, R() * 3, 0, 7); g.fill(); };
-    g.fillStyle = '#54402e'; g.beginPath(); g.moveTo(120, 256); g.lineTo(136, 256); g.lineTo(131, 120); g.lineTo(125, 120); g.fill(); g.strokeStyle = '#54402e'; g.lineWidth = 5; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(128, 190); g.lineTo(128 + q * 38, 135); g.stroke(); }
-    for (let i = 0; i < 2600; i++) { const a = R() * 6.28, d = Math.sqrt(R()), lob = 1 + .16 * Math.sin(a * 5 + 1), x = 128 + Math.cos(a) * d * 100 * lob, y = 104 + Math.sin(a) * d * 88 * lob; hoja(x, y, 2 + R() * 4.5, 9 + (200 - y) * .11 + (x - 128) * -.03 + R() * R() * 26, 90); }
-    g.fillStyle = '#4a3626'; g.fillRect(380, 200, 8, 56);
-    for (let i = 0; i < 2400; i++) { const k = R(), y = 8 + k * 214, an = (6 + k * 78) * (.72 + .28 * Math.abs(Math.sin(k * 24))), x = 384 + (R() * 2 - 1) * an; hoja(x, y, 1.6 + R() * 3.6, 7 + (1 - Math.abs(x - 384) / 90) * 6 + R() * R() * 20, 112, .7); }
-    g.strokeStyle = '#7d654c'; g.lineWidth = 9; g.beginPath(); g.moveTo(640, 256); g.quadraticCurveTo(646, 150, 640, 66); g.stroke();
-    for (let i = 0; i < 26; i++) { const a = -Math.PI + i / 25 * Math.PI * 1.0 + (R() - .5) * .3, L = 70 + R() * 26, dx = Math.cos(a) * L, dy = Math.sin(a) * L * .55; for (let k = 0; k < 44; k++) { const u = k / 44, x = 640 + dx * u, y = 64 + dy * u + 58 * u * u; g.strokeStyle = `hsl(${88 + R() * 14},38%,${20 + R() * 16}%)`; g.lineWidth = 1.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - .5) * 12, y + 15 * (1 - u * .6)); g.stroke(); } }
-  }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return t;
+/** Desgaste del asfalto. R: grietas y juntas selladas. G: parches más claros u oscuros (medio = sin parche). */
+export function grietas() {
+  const t = lienzo(512, 1024, (g, w, h) => {
+    g.fillStyle = 'rgb(0,102,0)'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) { const x = R() * w, y = R() * h, a = 70 + R() * 150, b = 90 + R() * 260, v = 102 + (R() < .65 ? -1 : .7) * (22 + R() * 36) | 0; for (const X of [0, -w]) for (const Y of [0, -h]) { g.fillStyle = `rgb(0,${v},0)`; g.fillRect(x + X, y + Y, a, b); g.strokeStyle = `rgb(150,${v},0)`; g.lineWidth = 2.5; g.strokeRect(x + X, y + Y, a, b); } }
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    const raya = (x, y, a, L, gr, k) => { const p = [[x, y]]; for (let i = 0; i < L; i++) { a += (R() - .5) * .75; x += Math.cos(a) * 9; y += Math.sin(a) * 9; p.push([x, y]); if (k && R() < .07) raya(x, y, a + (R() < .5 ? 1 : -1) * (.6 + R() * .7), L * .4 | 0, gr * .7, k - 1); } for (const X of [0, -w, w]) for (const Y of [0, -h, h]) { g.beginPath(); p.forEach(([u, v], i) => i ? g.lineTo(u + X, v + Y) : g.moveTo(u + X, v + Y)); g.lineWidth = gr; g.strokeStyle = 'rgb(215,0,0)'; g.stroke(); } };
+    for (let i = 0; i < 9; i++) raya(R() * w, R() * h, R() * 6.28, 26 + R() * 34 | 0, 1.1 + R() * 1.2, 2);
+  }); t.colorSpace = THREE.NoColorSpace; return t;
 }
 /** Público sentado, 16 x 6 filas. */
 export const publico = () => lienzo(512, 256, (g, w, h) => { g.fillStyle = '#5b6068'; g.fillRect(0, 0, w, h); const c = ['#d9363e', '#f4f4f2', '#f2c230', '#2f7fd6', '#e87722', '#22262c', '#1f9c7a', '#7a8894', '#f4f4f2', '#22262c'], p = ['#e8c39e', '#c99a72', '#8c5f3f', '#f0d3b4']; for (let y = 0; y < h; y += 21) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, y + 17, w, 4); for (let x = 2; x < w; x += 9) { if (R() < .13) continue; const d = R() * 2, k = y + R() * 2; g.fillStyle = c[R() * c.length | 0]; g.fillRect(x + d, k + 7, 7, 11); g.fillStyle = p[R() * 4 | 0]; g.beginPath(); g.arc(x + d + 3.5, k + 4.5, 2.8, 0, 7); g.fill(); } } });

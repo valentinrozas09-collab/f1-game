@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { EQUIPOS, CIRCUITOS, GOMAS, PUNTOS, DIFICULTAD } from './data.js';
 import { TRAZADOS } from './circuits-data.js';
-import { crearPista } from './track.js';
+import { crearPista, curvas } from './track.js';
 import { Auto, Carrera, vueltaSola, mejorGoma, esSeco } from './sim.js';
 import { crearMundo } from './world3d.js';
 import { crearAuto } from './car3d.js';
@@ -15,7 +15,7 @@ const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const tactil = matchMedia('(pointer:coarse)').matches;
 
 // ---------- Estado ----------
-const cfg = Object.assign({ eq: 5, pi: 1, cir: 0, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true, traccion: true, grafica: 'auto' }, leer('gp26-opciones'));
+const cfg = Object.assign({ eq: 5, pi: 1, cir: 0, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true, traccion: true, grafica: 'auto', cartel: true, tabla: 'cerca' }, leer('gp26-opciones'));
 if (!EQUIPOS[cfg.eq]) cfg.eq = 0; if (!CIRCUITOS[cfg.cir]) cfg.cir = 0;
 let camp = leer('gp26-campeonato'), paso = 0, ses = null, estado = 'menu', camara = 0;
 
@@ -57,7 +57,9 @@ function pintarMenu() {
       ${ch ? '' : `<h3>Puesto de largada</h3>${seg('largada', [['clasificar', 'Clasificar'], ['auto', 'Según el auto'], ['ultimo', 'Último']])}`}
       <h3>Daños</h3>${seg('danos', [[true, 'Sí'], [false, 'No']])}
       <h3>Ayudas de manejo</h3><div class="seg">${[['freno', 'Freno'], ['direccion', 'Dirección'], ['acelerador', 'Acelerador'], ['traccion', 'Tracción y ABS'], ['linea', 'Trazada']].map(([k, t]) => `<button type="button" data-c="${k}" data-v="${!cfg[k]}" aria-pressed="${cfg[k]}">${t}</button>`).join('')}</div><p class="nota">Freno: frena solo antes de las curvas. Dirección: acompaña el giro. Acelerador: siempre a fondo. Tracción y ABS: evita que las ruedas patinen o se bloqueen. Trazada: la dibuja en la pista.</p>
-      <h3>Gráficos</h3>${seg('grafica', [['auto', 'Automático'], ['alta', 'Alta'], ['baja', 'Baja']])}<p class="nota">Alta suma sombras, reflejos y brillos. Automático baja la calidad si el equipo no llega.</p>`,
+      <h3>Gráficos</h3>${seg('grafica', [['auto', 'Automático'], ['alta', 'Alta'], ['baja', 'Baja']])}<p class="nota">Alta suma sombras, reflejos, pasto tupido y más público. Automático baja la calidad si el equipo no llega.</p>
+      <h3>Tabla de posiciones</h3>${seg('tabla', [['cerca', 'Solo los cercanos'], ['todos', 'Todos']])}
+      <h3>Cartel de la próxima curva</h3>${seg('cartel', [[true, 'Sí'], [false, 'No']])}`,
   ];
   menu.innerHTML = `<header><h1>Gran Premio 2026</h1><p>Elegí tu equipo y salí a correr.</p></header>
     <nav class="pasos">${['Equipo', 'Circuito', 'Carrera'].map((t, i) => `<button type="button" data-paso="${i}" ${i === paso ? 'aria-current="step"' : ''}>${t}</button>`).join('')}</nav>
@@ -192,6 +194,22 @@ let tAviso = 0;
 function avisar(t, malo) { if (!t) return; const a = $('#aviso'); a.textContent = t; a.className = 'on' + (malo ? ' malo' : ''); tAviso = 2.6; }
 let mapaB = null, mE = null;
 function prepararMapa() { const P = ses.P, c = document.createElement('canvas'); c.width = c.height = 300; const x0 = Math.min(...P.x), x1 = Math.max(...P.x), y0 = Math.min(...P.y), y1 = Math.max(...P.y), s = 270 / Math.max(x1 - x0, y1 - y0); mE = (x, y) => [150 + (x - (x0 + x1) / 2) * s, 150 - (y - (y0 + y1) / 2) * s]; const g = c.getContext('2d'); g.lineJoin = 'round'; for (const [w, col] of [[13, 'rgba(10,12,14,.75)'], [6, '#fff']]) { g.beginPath(); for (let i = 0; i < P.n; i += 2) g.lineTo(...mE(P.x[i], P.y[i])); g.closePath(); g.lineWidth = w; g.strokeStyle = col; g.stroke(); } mapaB = c; }
+// Cartel con la próxima curva: flecha según cuánto gira, marcha sugerida y distancia. En chico, la que sigue.
+const flecha = g => {
+  const q = Math.min(3, Math.abs(g)), r = q > 2.3 ? 7 : 11, L = q > 2.3 ? 5 : 8, P = [[0, 0], [0, q > 2.3 ? -13 : -12]]; for (let i = 1; i <= 12; i++) { const a = q * i / 12; P.push([r * (1 - Math.cos(a)), P[1][1] - r * Math.sin(a)]); }
+  const e = P.at(-1), dx = Math.sin(q), dy = -Math.cos(q), t = [e[0] + dx * L, e[1] + dy * L]; P.push(t); const T = [[0, 6.5], [9.5, 0], [0, -6.5]].map(([l, w]) => [t[0] + dx * l - dy * w, t[1] + dy * l + dx * w]);
+  const todo = [...P, ...T], x0 = Math.min(...todo.map(p => p[0])) - 2.7, x1 = Math.max(...todo.map(p => p[0])), y0 = Math.min(...todo.map(p => p[1])), y1 = 0, k = Math.min(29 / (x1 - x0), 31 / (y1 - y0), 1.15), sg = -Math.sign(g);
+  const f = L => L.map(([x, y]) => { const u = 4.5 + (x - x0) * k; return `${(sg > 0 ? u : 40 - u).toFixed(1)},${(20 + (y - (y0 + y1) / 2) * k).toFixed(1)}`; }).join(' '); return `<svg viewBox="0 0 40 40" aria-hidden="true"><polyline points="${f(P)}"/><polygon points="${f(T)}"/></svg>`;
+};
+let curvaA = '';
+function pintarCartel(a) {
+  const C = $('#curva'), L = ses.curvas ||= curvas(ses.P), n = L.length; if (!cfg.cartel || !n || a.box || ses.car.fase === 'grilla' || !$('#semaforo').hidden) { C.hidden = true; curvaA = ''; return; }
+  const s = mod(a.s, ses.P.L), faltan = c => mod(c.s - s, ses.P.L), dentro = L.findIndex(c => mod(s - c.s, ses.P.L) < (c.fin - c.s) * .55); let i = dentro; if (i < 0) { i = 0; for (let j = 1; j < n; j++) if (faltan(L[j]) < faltan(L[i])) i = j; }
+  const c = L[i], d = dentro >= 0 ? 0 : faltan(c), sig = L[(i + 1) % n], ver = d < 420; C.hidden = !ver; if (!ver) { curvaA = ''; return; }
+  const cerca = mod(sig.s - c.fin, ses.P.L) < 160, clave = i + ',' + cerca, mar = v => { const t = [85, 125, 165, 205, 245, 285, 318]; let g = 1; while (g < 8 && v * 3.6 > t[g - 1]) g++; return g; };
+  if (clave !== curvaA) { curvaA = clave; const una = (c, k) => `<span class="${k}${mar(c.v) < 3 ? ' lenta' : ''}${c.g > 0 ? ' izq' : ''}">${flecha(c.g)}<b>${mar(c.v)}</b>${k === 'gr' ? '<em></em>' : ''}</span>`; C.innerHTML = una(c, 'gr') + (cerca ? una(sig, 'ch') : ''); }
+  C.querySelector('em').textContent = d > 15 ? `${Math.round(d / 10) * 10} m` : '';
+}
 let tHud = 0;
 function pintarHud(dt) {
   const a = yo(), c = ses.car, v = a.v * 3.6, tope = [0, 85, 125, 165, 205, 245, 285, 318, 360], mar = a.marcha = (() => { let g = a.marcha || 1; while (g < 8 && v > tope[g]) g++; while (g > 1 && v < tope[g - 1] - 12) g--; return g; })(), rpm = lim((v - tope[mar - 1] * .72) / (tope[mar] - tope[mar - 1] * .72), 0, 1);
@@ -201,9 +219,10 @@ function pintarHud(dt) {
   if ((tHud -= dt) > 0) return; tHud = .12;
   X('#desg', 1 - a.desg); $('#desg b').style.background = GOMAS[a.goma].color; $('#lgoma').firstChild.textContent = `${GOMAS[a.goma].nombre} ${Math.round(a.temp)}°`; $('#lgoma').className = a.temp > 118 ? 'cal' : a.temp < 76 ? 'fri' : '';
   $('#vueltaN').textContent = ses.tipo === 'q' ? (a.vuelta < 0 ? 'Aproximación' : `Vuelta ${Math.min(2, a.vuelta + 1)} de 2`) : `Vuelta ${lim(a.vuelta + 1, 1, ses.vueltas)} de ${ses.vueltas}`;
-  $('#tiempos').innerHTML = `${a.vuelta >= 0 ? fT(a.tVuelta).slice(0, -2) : '0:00.0'}${a.valida ? '' : ' (anulada)'}${a.ultima ? `<br>Última ${fT(a.ultima)}` : ''}${a.mejor ? `<br>Mejor ${fT(a.mejor)}` : ''}${a.sancion ? `<br>Sanción +${a.sancion} s` : ''}`;
-  $('#clima').textContent = c.agua > .84 ? 'Muy mojada' : c.agua > .3 ? 'Mojada' : c.agua > .08 ? 'Húmeda' : 'Pista seca';
-  const n = tactil ? 7 : lim(Math.floor((innerHeight - 100) / 24), 5, 22), T = $('#torre');
+  $('#tiempos').innerHTML = `${a.vuelta >= 0 ? fT(a.tVuelta).slice(0, -2) : '0:00.0'}${a.valida ? '' : ' (anulada)'}${a.ultima ? `<br><small>Última ${fT(a.ultima)}${a.mejor && a.mejor !== a.ultima ? `, mejor ${fT(a.mejor)}` : ''}</small>` : ''}${a.sancion ? `<br>Sanción +${a.sancion} s` : ''}`;
+  $('#clima').textContent = c.agua > .84 ? 'Muy mojada' : c.agua > .3 ? 'Mojada' : c.agua > .08 ? 'Húmeda' : ''; $('#ldano').hidden = a.dano < .02;
+  pintarCartel(a);
+  const n = cfg.tabla === 'cerca' ? (tactil ? 5 : 7) : tactil ? 7 : lim(Math.floor((innerHeight - 100) / 24), 5, 22), T = $('#torre');
   if (ses.tipo === 'r') { const o = c.orden, k = o.indexOf(a), i0 = lim(k - (n >> 1), 0, o.length - n), p0 = c.prog(o[0]); T.hidden = false; T.innerHTML = o.slice(Math.max(0, i0), Math.max(0, i0) + n).map((b, j) => { const dp = p0 - c.prog(b), t = dp / Math.max(b.v, 35); return `<div class="${b === a ? 'yo' : ''}"><span>${j + Math.max(0, i0) + 1}</span><i style="background:${b.equipo.color}"></i><span>${b.piloto.a}</span><s style="color:${b === a && GOMAS[b.goma].letra !== 'S' ? '#555' : GOMAS[b.goma].color}">${GOMAS[b.goma].letra}</s><em>${b.abandono ? 'AB' : b.box ? 'Box' : b.fin ? 'Fin' : b === o[0] ? 'Líder' : dp > ses.P.L ? `+${Math.floor(dp / ses.P.L)} v.` : '+' + t.toFixed(1)}</em></div>`; }).join(''); }
   else { const o = [...ses.tq].filter(q => q[1] && q[0] !== a.piloto.num).map(q => [ses.autos.find(b => b.piloto.num === q[0]), q[1]]); if (a.mejor) o.push([a, a.mejor]); o.sort((x, y) => x[1] - y[1]); const k = a.mejor ? o.findIndex(q => q[0] === a) : 0, i0 = lim(k - (n >> 1), 0, Math.max(0, o.length - n)); T.innerHTML = o.slice(i0, i0 + n).map(([b, t], j) => `<div class="${b === a ? 'yo' : ''}"><span>${i0 + j + 1}</span><i style="background:${b.equipo.color}"></i><span>${b.piloto.a}</span><s></s><em>${fT(t)}</em></div>`).join(''); }
   const g = $('#mapa').getContext('2d'); g.clearRect(0, 0, 300, 300); g.drawImage(mapaB, 0, 0); for (const b of c.orden.slice().reverse().sort((x, y) => x.jugador - y.jugador)) { if (b.abandono) continue; g.beginPath(); g.arc(...mE(b.x, b.y), b === a ? 11 : 7, 0, 7); g.fillStyle = b.equipo.color; g.fill(); g.lineWidth = b === a ? 5 : 2; g.strokeStyle = b === a ? '#ffd21f' : '#101316'; g.stroke(); }

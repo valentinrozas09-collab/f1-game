@@ -41,7 +41,7 @@ El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transfe
 - `js/data.js`: equipos, pilotos, circuitos y neumáticos. Es el archivo para ajustar valores.
 - `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
-- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `js/main.js`: menús, controles y pantalla.
+- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
 - `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
 - `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.
 

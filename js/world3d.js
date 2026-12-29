@@ -2,13 +2,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { abrir } from './track.js';
 import { crearCielo, crearParticulas, crearHuellas } from './efectos.js';
-import { lienzo, LETRA, ruido, fachada, arboles, publico, olas } from './texturas.js';
+import { lienzo, LETRA, ruido, fachada, grietas, publico, olas } from './texturas.js';
+import { arbol, mata, mataCopa, persona as figura, bandera, matFesteja, matPersona, conViento, matBandera, conHinchada } from './borde.js';
 const mod = (a, n) => ((a % n) + n) % n, lim = (x, a, b) => Math.max(a, Math.min(b, x)), sua = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const AMB = {
-  bosque: { cielo: ['#2a6fc4', '#c3dcec'], nubes: .35, sol: [3.6, .55, .8, .45, '#fff0d6'], hem: ['#cfe2ff', '#66703f', 1.15], pasto: '#5a7838', suelo: '#74844f', monte: '#33501f' },
-  pradera: { cielo: ['#2f78bd', '#d3e2e6'], nubes: .5, sol: [3.5, -.5, .85, .5, '#fff1dc'], hem: ['#d6e4fa', '#74793f', 1.2], pasto: '#6a8240', suelo: '#8b9a62', monte: '#35542a' },
-  ciudad: { cielo: ['#1f72cc', '#c9e2f0'], nubes: .22, sol: [3.9, .6, .75, .55, '#fff2da'], hem: ['#d4e6ff', '#9a8a6c', 1.2], pasto: '#6f8a48', suelo: '#a79f8e', monte: '#4a6a35' },
-  noche: { cielo: ['#05060f', '#2a1a33'], nubes: .15, sol: [1.5, .2, 1, .15, '#e9ecff'], hem: ['#b9b6dc', '#5a4a58', 1.35], pasto: '#4c5a34', suelo: '#5d5554', monte: '#2e3d25' },
+  bosque: { cielo: ['#2f6db8', '#e6dcc6'], nubes: .4, sol: [4.4, 25, -1, '#ffd89e'], hem: ['#c4d8fa', '#7a7546', 1.12], pasto: '#5a7838', suelo: '#74844f', monte: '#33501f' },
+  pradera: { cielo: ['#3373b4', '#e8dcc6'], nubes: .5, sol: [4.2, 28, 1, '#ffd9a2'], hem: ['#c9daf8', '#807a45', 1.15], pasto: '#6a8240', suelo: '#8b9a62', monte: '#35542a' },
+  ciudad: { cielo: ['#2670c2', '#e9dfcc'], nubes: .25, sol: [4.3, 40, -1, '#ffe2b4'], hem: ['#cadffc', '#a58f6a', 1.25], pasto: '#6f8a48', suelo: '#a79f8e', monte: '#4a6a35' },
+  noche: { cielo: ['#05060f', '#2a1a33'], nubes: .15, sol: [1.5, 72, 0, '#e9ecff'], hem: ['#b9b6dc', '#5a4a58', 1.35], pasto: '#4c5a34', suelo: '#5d5554', monte: '#2e3d25' },
 };
 const PIANOS = { interlagos: '#1d7a45', monza: '#c9202b', vegas: '#a3218e' };
 const punto = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
@@ -31,11 +32,13 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   const abre = L => L.map(p => { const r = p.map(a => abrir(a)); return { r, m: marco(r[0]) }; }), en = (q, x, y) => x > q.m[0] && x < q.m[1] && y > q.m[2] && y < q.m[3] && punto(q.r[0], x, y) && !q.r.slice(1).some(h => punto(h, x, y));
 
   // --- Cielo y luz ---
-  const [si, sx, sy, sz, sc] = A.sol, dirSol = new THREE.Vector3(sx, sy, sz).normalize(), gris = new THREE.Color(noche ? '#0b0b12' : '#8b959d');
+  // El sol va bajo (altura en grados) y, dentro del lado por donde pasa en cada hemisferio, en el rumbo que más cruza la pista con sombras
+  const [si, altSol, lado, sc] = A.sol, dirSol = new THREE.Vector3(); { let mej = -1; for (let a = 20; a <= 160; a += 5) { const x = Math.cos(a * Math.PI / 180), y = Math.sin(a * Math.PI / 180) * (lado || 1); let q = 0; for (let i = 0; i < n; i += 5) q += Math.abs(x * P.ty[i] - y * P.tx[i]); if (q > mej) { mej = q; const e = altSol * Math.PI / 180; dirSol.set(x * Math.cos(e), Math.sin(e), -y * Math.cos(e)); } } }
+  const gris = new THREE.Color(noche ? '#0b0b12' : '#8b959d');
   const seco = { a: new THREE.Color(A.cielo[0]), b: new THREE.Color(A.cielo[1]) }, cielo = crearCielo({ arriba: seco.a.clone(), horizonte: seco.b.clone(), sol: dirSol, noche, nubes: A.nubes, bajo }), uC = cielo.material.uniforms; E.add(cielo);
   E.fog = new THREE.Fog(seco.b.clone(), 300, 3000);
   const hem = new THREE.HemisphereLight(...A.hem), sol = new THREE.DirectionalLight(sc, si); E.add(hem, sol, sol.target);
-  if (!bajo) { sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 520 }); sol.shadow.bias = -.0004; sol.shadow.normalBias = .06; }
+  if (!bajo) { sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -78, right: 78, top: 78, bottom: -78, near: 10, far: 560 }); sol.shadow.bias = -.0005; sol.shadow.normalBias = .09; }
   const clima = g => { uC.a.value.copy(seco.a).lerp(gris, .85 * g); uC.b.value.copy(seco.b).lerp(gris, (noche ? .5 : .75) * g); uC.nub.value = A.nubes + (1 - A.nubes) * g; E.fog.color.copy(uC.b.value); E.fog.near = 300 - 260 * g; E.fog.far = 3000 - 2000 * g; sol.intensity = si * (1 - (noche ? .3 : .72) * g); hem.intensity = A.hem[2] * (1 + (noche ? 0 : .25) * g); };
   clima(lluvia ? 1 : 0);
   { // reflejos: el cielo visto desde la pista, más el piso y, de noche, carteles y columnas
@@ -98,17 +101,21 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   /** Cintas largas en tramos de ~300 m para poder descartar lo que queda fuera de cuadro. */
   const tramos = (i0, m, f, mat, esc, ex, som) => { const r = Math.round(300 / ds); for (let a = 0; a < m; a += r) { const o = cinta(i0 + a, Math.min(r, m - a), f, mat, esc, ex); const u = o.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) + a * ds / esc); o.castShadow = !!som; } };
 
+  const uMo = { value: 0 };
   // --- Asfalto: líneas, huella de goma y agua resueltas en el sombreador ---
-  const uMo = { value: 0 }, mAsf = new THREE.MeshStandardMaterial({ color: noche ? '#47474e' : '#5d5e62', roughness: .9, metalness: 0 });
+  const uGr = { value: T(grietas()) }, mAsf = new THREE.MeshStandardMaterial({ color: noche ? '#47474e' : '#5d5e62', roughness: .9, metalness: 0 });
   mAsf.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { ru: uRu, mo: uMo }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pis;varying vec3 vP;varying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvP=pis;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vW;uniform sampler2D ru;uniform float mo;float charco;')
+    Object.assign(s.uniforms, { ru: uRu, mo: uMo, gt: uGr }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pis;varying vec3 vP;varying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvP=pis;vW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vW;uniform sampler2D ru,gt;uniform float mo;float charco;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       float dc=length(vW-cameraPosition),gr=mix(texture2D(ru,vW.xz*.55).r,.5,smoothstep(8.,70.,dc)),man=texture2D(ru,vW.xz*.03).g,gran=texture2D(ru,vW.xz*.006).b;
       diffuseColor.rgb*=(.72+.56*gr)*(.86+.28*man)*(.88+.24*gran);
       diffuseColor.rgb*=1.-.5*clamp(vP.z,0.,1.)*(.75+.5*texture2D(ru,vec2(vP.x*.5,vP.y*.004)).g);
+      vec4 gk=texture2D(gt,vec2(vP.x/13.,vP.y/26.));float zo=smoothstep(.38,.6,texture2D(ru,vec2(.37,vP.y*.0011)).g+(gran-.5)*.5),es=${(urb ? 1 : .8).toFixed(1)};
+      diffuseColor.rgb*=mix(1.,.8+.5*gk.g,zo*es);diffuseColor.rgb*=1.-gk.r*.45*zo*es*(1.-smoothstep(45.,130.,dc));
+      float bo=smoothstep(.55,.0,${hw.toFixed(2)}-abs(vP.x)+(man-.5)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,1.02,.86)*(.75+.5*gr),bo*.8);
       float ju=smoothstep(.03,.0,abs(abs(vP.x)-${(hw * .5).toFixed(2)}))*.25*(1.-smoothstep(20.,60.,dc));diffuseColor.rgb*=1.-ju;
-      float aa=fwidth(vP.x)+.012,li=smoothstep(aa,-aa,abs(abs(vP.x)-${(hw - .22).toFixed(2)})-.085);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78),li*(.78+.2*gr));
+      float aa=fwidth(vP.x)+.012,li=smoothstep(aa,-aa,abs(abs(vP.x)-${(hw - .22).toFixed(2)})-.085);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76),li*(.5+.45*smoothstep(.28,.5,gr*.6+man*.45)));
       ${noche ? `diffuseColor.rgb*=.82+.3*(.5+.5*cos(vP.y*${(2 * Math.PI / (14 * ds)).toFixed(4)}));` : ''}
       charco=mo*smoothstep(.62-.4*mo,.75-.25*mo,man*.55+gran*.5);diffuseColor.rgb*=1.-.42*mo-.15*charco;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.42,mo);roughnessFactor=mix(roughnessFactor,.07,charco);');
@@ -126,7 +133,7 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
       .replace('#include <color_fragment>', `float dc=length(vW-cameraPosition),gr=mix(texture2D(ru,vW.xz*.6).r,.5,smoothstep(10.,80.,dc)),me=texture2D(ru,vW.xz*.05).g,gd=texture2D(ru,vW.xz*.007).b;
       vec2 q=texture2D(ma,vec2((vP.x+${RL + .5})/${ancM}.,(vP.y+.5)/${n}.)).rg+(me-.5)*.35+(gr-.5)*.12;
       vec3 c=pa*(.42+.95*gr)*(.72+.45*me)*(.85+.3*gd)*(sin(vP.x*1.57)>0.?1.06:.95);c=mix(c,vec3(.56,.45,.29)*(.62+.72*gr)*(.9+.2*me),smoothstep(.44,.56,q.r));
-      c=mix(c,vec3(${noche ? '.075,.075,.085' : urb ? '.2,.197,.19' : '.125,.127,.133'})*(.75+.5*gr)*(.85+.3*me),smoothstep(.44,.56,q.g));diffuseColor.rgb=c*(1.-.35*mo);`);
+      c=mix(c,vec3(${noche ? '.075,.075,.085' : urb ? '.2,.197,.19' : '.125,.127,.133'})*(.75+.5*gr)*(.85+.3*me),smoothstep(.44,.56,q.g));{float ab=abs(vP.x)-${hw.toFixed(2)};c=mix(c,vec3(${noche ? '.09,.085,.08' : '.27,.23,.165'})*(.6+.8*gr),smoothstep(1.,.15,ab+(me-.5)*1.5)*(1.-smoothstep(.44,.56,q.g))*.85);}diffuseColor.rgb=c*(1.-.35*mo);`);
   };
   const B = P.boxes, bi = Math.round(B.ini / ds), bn = Math.round((B.fin - B.ini) / ds), puente = i => P.cruce && Math.abs(mod(i - P.cruce[0] + n / 2, n) - n / 2) * ds < 48, W = (q, i) => P.muroVisual[q][mod(i, n)];
   const mFal = conDetalle(new THREE.MeshLambertMaterial({ side: 2, color: urb ? (noche ? '#55525a' : '#a39c8e') : A.pasto }));
@@ -167,7 +174,7 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   muro(bi + 17, bn - 34, () => B.lado * (hw + 1.5), -.1, .95, lam({ color: '#d7dadd' }), 5, true);
 
   // --- Instancias por zonas ---
-  const inst = (geo, mat, L, som, tam = 340) => { const Q = new Map(); for (const q of L) { const k = Math.floor(q.x / tam) + ',' + Math.floor(q.y / tam); Q.has(k) ? Q.get(k).push(q) : Q.set(k, [q]); } const o = new THREE.Object3D(), c = new THREE.Color(); o.rotation.order = 'YXZ'; for (const G of Q.values()) { const m = new THREE.InstancedMesh(geo, mat, G.length); G.forEach((q, i) => { o.position.set(q.x, q.z, -q.y); o.rotation.set(0, q.r || 0, 0); o.scale.set(q.l, q.h, q.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(q.c || '#fff')); }); m.castShadow = !!som; m.receiveShadow = true; m.computeBoundingSphere(); E.add(m); } };
+  const inst = (geo, mat, L, som, tam = 340) => { const res = [], Q = new Map(); for (const q of L) { const k = Math.floor(q.x / tam) + ',' + Math.floor(q.y / tam); Q.has(k) ? Q.get(k).push(q) : Q.set(k, [q]); } const o = new THREE.Object3D(), c = new THREE.Color(); o.rotation.order = 'YXZ'; for (const G of Q.values()) { const m = new THREE.InstancedMesh(geo, mat, G.length); G.forEach((q, i) => { o.position.set(q.x, q.z, -q.y); o.rotation.set(0, q.r || 0, 0); o.scale.set(q.l, q.h, q.w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(q.c || '#fff')); }); m.castShadow = !!som; m.receiveShadow = true; m.computeBoundingSphere(); E.add(m); res.push(m); } return res; };
   const gCa = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), gPl = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), cajas = [], cj = (s, lat, y, l, h, w, c) => { const p = P.pos(s, lat); cajas.push({ x: p.x, y: p.y, z: p.z + y, r: p.r, l, h, w, c }); };
   // --- Meta, cajones, pórtico y carteles de frenada ---
   const tMeta = T(lienzo(32, 128, (g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 16; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(i * 8, j * 8, 8, 8); } }));
@@ -217,7 +224,7 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   // --- Edificio de boxes ---
   const garajes = [], mb = Math.min(15, (B.fin - B.ini - 130) / 11); for (let k = 0; k < 11; k++) garajes.push((B.ini + B.fin) / 2 + 6 + (5 - k) * mb);
   // --- Personas, columnas y demás instancias ---
-  const gPe = (() => { const p = [], c = [], N = [], ad = (g, col, x, y, z) => { g = (g.index ? g.toNonIndexed() : g).translate(x, y, z); p.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); const k = C(col); for (let i = 0; i < g.attributes.position.count; i++) c.push(...k); }; ad(new THREE.BoxGeometry(.2, .8, .14), '#555', 0, .4, .1); ad(new THREE.BoxGeometry(.2, .8, .14), '#555', 0, .4, -.1); ad(new THREE.BoxGeometry(.26, .62, .42), '#fff', 0, 1.1, 0); ad(new THREE.BoxGeometry(.16, .55, .13), '#ddd', .05, 1.1, .28); ad(new THREE.BoxGeometry(.16, .55, .13), '#ddd', .05, 1.1, -.28); ad(new THREE.IcosahedronGeometry(.15, 1), '#d9a982', 0, 1.6, 0); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; })(), gente = [], persona = (s, lat, c, r) => { const p = P.pos(s, lat); gente.push({ x: p.x, y: p.y, z: p.z, r: r ?? az() * 6.28, l: 1, h: .95 + az() * .1, w: 1, c }); };
+  const uT = { value: 0 }, gPe = figura(false), gente = [], persona = (s, lat, c, r) => { const p = P.pos(s, lat); gente.push({ x: p.x, y: p.y, z: p.z, r: r ?? az() * 6.28, l: 1, h: .95 + az() * .1, w: 1, c }); };
   for (let i = 0; i < n; i += Math.round(220 / ds)) for (const q of [az() < .5 ? 0 : 1]) { const s = q ? -1 : 1; if (P.enBoxes(i * ds, -20)) continue; persona(i * ds, s * (W(q, i) + .9), '#ff7a1a'); persona(i * ds + 1.6, s * (W(q, i) + 1), '#ff7a1a'); const p = P.pos(i * ds - 3, s * (W(q, i) + .5)); cajas.push({ x: p.x, y: p.y, z: p.z + 1.2, r: p.r, l: .2, h: 1.1, w: 1.3, c: '#15171a' }); }
   E.userData.garajes = EQ => {
     const b = [], osc = []; garajes.forEach((s, k) => {
@@ -226,19 +233,37 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
       const t = T(lienzo(512, 64, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); const l = new THREE.Color(col).getHSL({}).l; g.fillStyle = l > .55 ? '#111' : '#fff'; g.font = `800 46px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(EQ[k].nombre.toUpperCase(), w / 2, h / 2 + 3, w - 30); })), o = new THREE.Mesh(new THREE.PlaneGeometry(mb * .92, .85), new THREE.MeshLambertMaterial({ map: t, emissive: '#fff', emissiveMap: t, emissiveIntensity: noche ? .8 : .15, side: 2 })), q = P.pos(s, lt(12.55)); o.position.set(q.x, q.z + 4.85, -q.y); o.rotation.y = q.r + (B.lado > 0 ? 0 : Math.PI); E.add(o);
       for (let i = 0; i < 5; i++) persona(s + (i - 2) * 1.5, lt(12.4 + (i % 2) * .4), col, p.r + (B.lado > 0 ? Math.PI / 2 * 3 : Math.PI / 2)); it(2.3, 0, 3.4, 1.5, .9, '#23262b'); it(2.3, 2.3, 3.6, .12, 1.7, col); for (const d of [-1.5, 1.5]) { const u = P.pos(s + d, lt(2.4)); b.push({ x: u.x, y: u.y, z: p.z + 1.4, r: p.r, l: .1, h: .95, w: .1, c: '#555' }); }
     });
-    inst(gCa, new THREE.MeshLambertMaterial(), b, true); inst(gCa, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(noche ? 3 : 1) }), osc); inst(gPe, new THREE.MeshLambertMaterial({ vertexColors: true }), gente, true);
+    inst(gCa, new THREE.MeshLambertMaterial(), b, true); inst(gCa, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(noche ? 3 : 1) }), osc); inst(gPe, matPersona(uT), gente, true, 200);
   };
   // --- Árboles ---
   {
-    const tr = [[], [], []], tA = T(arboles()), sirve = (x, y) => alMuro(x, y) > 3 && !enEdif(x, y) && !lugares.some(o => (x - o[0]) ** 2 + (y - o[1]) ** 2 < (o[2] + 2) ** 2) && !mares.some(m => en(m, x, y)), pon = (x, y, k, h) => { if (sirve(x, y)) tr[k].push({ x, y, z: alt(x, y) - .4, r: az() * 6.28, l: h, h, w: h, c: new THREE.Color().setHSL(.22 + az() * .08, noche ? .1 : .25, noche ? .5 : .72 + az() * .24) }); };
+    const tr = [[], [], []], sirve = (x, y) => alMuro(x, y) > 3 && !enEdif(x, y) && !lugares.some(o => (x - o[0]) ** 2 + (y - o[1]) ** 2 < (o[2] + 2) ** 2) && !mares.some(m => en(m, x, y)), pon = (x, y, k, h) => { if (sirve(x, y)) tr[k].push({ x, y, z: alt(x, y) - .4, r: az() * 6.28, l: h, h, w: h, c: new THREE.Color().setHSL(.13 + az() * .13, noche ? .1 : .35, noche ? .5 : .74 + az() * .2) }); };
     const palm = noche || mar, tipo = () => noche ? 2 : mar ? (az() < .55 ? 2 : 0) : cfg.id === 'suzuka' ? (az() < .5 ? 1 : 0) : az() < .1 ? 1 : 0, al = k => k === 2 ? 9 + az() * 5 : k ? 12 + az() * 8 : 9 + az() * 8;
     for (let i = 0; i < mapa.arboles.length; i += 2) if (!bajo || i % 4 === 0) { const k = tipo(); pon(mapa.arboles[i], mapa.arboles[i + 1], k, al(k)); }
     const paso = bajo ? 17 : 10; for (const q of abre(mapa.bosque)) for (let x = q.m[0]; x < q.m[1]; x += paso) for (let y = q.m[2]; y < q.m[3]; y += paso) { const a = x + az() * paso, b = y + az() * paso; if (!en(q, a, b)) continue; const d = alMuro(a, b, 330); if (d > 320 || (d > 110 && az() < .55)) continue; const k = mar ? 0 : tipo(); pon(a, b, k, al(k) * (d > 110 ? 1.35 : 1)); }
     const ex = (urb ? 0 : cfg.id === 'interlagos' ? 420 : 700) * (bajo ? .5 : 1); for (let q = 0; q < ex; q++) { const i = az() * n | 0, s = az() < .5 ? 1 : -1, p = P.pos(i * ds, s * (W(s > 0 ? 0 : 1, i) + 6 + az() ** 1.6 * 110)), k = tipo(); if (!P.enBoxes(i * ds, -60)) pon(p.x, p.y, k, al(k)); }
-    for (let k = 0; k < 3; k++) { if (!tr[k].length) continue; const p = [], u = [], N = [], ix = [], an = k === 2 ? 1 : .92; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, c = Math.cos(a) * an / 2, s = Math.sin(a) * an / 2, j = i * 4; p.push(-c, 0, -s, c, 0, s, c, 1, s, -c, 1, -s); for (const [x, y] of [[-1, .2], [1, .2], [1, 1], [-1, 1]]) { const v = new THREE.Vector3(x * c * 1.1, y * .9 + .25, x * s * 1.1).normalize(); N.push(v.x, v.y, v.z); } u.push(k / 3 + .002, 0, (k + 1) / 3 - .002, 0, (k + 1) / 3 - .002, 1, k / 3 + .002, 1); ix.push(j, j + 1, j + 2, j, j + 2, j + 3); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
-      const m = new THREE.MeshLambertMaterial({ map: tA, alphaTest: .42, side: 2 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); }; inst(g, m, tr[k], true, 260); }
+    const mTr = () => conViento(new THREE.MeshLambertMaterial({ vertexColors: true, side: 2 }), uT, .012), mA = mTr(); // cerca de la pista van los detallados
+    for (let k = 0; k < 3; k++) { const c = [[], []], l = []; for (const t of tr[k]) !bajo && alMuro(t.x, t.y, 60) < 42 ? c[az() * 2 | 0].push(t) : l.push(t); inst(arbol(k, true), mA, l, true, 420); c.forEach((L, v) => inst(arbol(k, false, v), mA, L, true, 340)); }
     E.userData.arboles = tr.map(t => t.length);
+  }
+  // --- Borde de pista: pasto, arbustos, público, fotógrafos y banderas ---
+  const cercanos = [], vivos = (L, d) => { for (const m of L) cercanos.push([m, d]); };
+  {
+    const ps = [], ar = [], cP = new THREE.Color(A.pasto), H = {}; cP.getHSL(H);
+    if (!urb) { const paso = bajo ? 4 : .85; for (let s = 0; s < P.L; s += paso) for (const q of [1, -1]) { // más tupido contra el muro, ralo cerca del asfalto
+      const k = q > 0 ? 0 : 1, i = mod(Math.round(s / ds), n), w = W(k, i); if (P.enBoxes(s, -30) && q === B.lado) continue; for (let j = 0; j < (bajo ? 4 : 9); j++) { const den = Math.sin(s * .045 + q) + Math.sin(s * .013 + j), l = j === 0 ? w - .15 - az() ** 2 * 1.6 : j === 1 ? w + .5 + az() * 5 : j === 2 ? w - .2 - az() * 3.2 : hw + 1.5 + az() ** 1.5 * Math.min(13, Math.max(0, w - hw - 1.8)); if (j >= 3 ? den < -.5 + az() * 1.2 : az() > .68 + den * .2) continue; if (l < w && P.superficie(i, q * l) !== 1) continue; if (l > w && l > P.libre[k][i] - 1) continue; const p = P.pos(s + az(), q * l), h = j >= 3 ? .13 + az() * .2 : j === 2 ? .22 + az() * .26 : .38 + az() * .5, z = l > w ? alt(p.x, p.y) - .06 : p.z - .05; if (l > w && (puente(i) || Math.abs(z - p.z) > 1.3)) continue;
+        ps.push({ x: p.x, y: p.y, z, r: az() * 6.28, l: h * 1.5, h, w: h * 1.5, c: new THREE.Color().setHSL(H.h - az() * .08, .36 + az() * .2, .3 + az() * .17) }); } }
+      for (let q = 0; q < (bajo ? 120 : 520); q++) { const i = az() * n | 0, g = az() < .5 ? 1 : -1, l = W(g > 0 ? 0 : 1, i) + 3.5 + az() * 9, p = P.pos(i * ds, g * l), h = .9 + az() * 1.5; if (P.enBoxes(i * ds, -40) || alMuro(p.x, p.y) < 2.6 || enEdif(p.x, p.y) || lugares.some(o => (p.x - o[0]) ** 2 + (p.y - o[1]) ** 2 < (o[2] + 2) ** 2)) continue; ar.push({ x: p.x, y: p.y, z: alt(p.x, p.y) - .15, r: az() * 6.28, l: h * 1.2, h, w: h * 1.2, c: new THREE.Color().setHSL(.16 + az() * .1, .3, .75 + az() * .2) }); } }
+    vivos(inst(mata(bajo ? 5 : 7), conViento(new THREE.MeshLambertMaterial({ vertexColors: true, side: 2 }), uT, .16), ps, false, 110), bajo ? 45 : 100); inst(mataCopa(), new THREE.MeshLambertMaterial({ vertexColors: true }), ar, true, 260);
+    // grupos de público detrás del alambrado, sobre todo donde se frena
+    const fe = [], qu = [], ro = ['#d9363e', '#f4f4f2', '#f2c230', '#2f7fd6', '#e87722', '#1f9c7a', '#7d4fc0', '#22262c', ...cfg.id === 'monza' ? ['#d9363e', '#d9363e', '#d9363e'] : cfg.id === 'interlagos' ? ['#f2d230', '#2f9c4a', '#f2d230'] : []], bs = [], bm = [];
+    const grupo = (s0, q, N) => { const g = []; for (let j = 0; j < N; j++) { const s = s0 + (az() - .5) * N * 1.15, k = q > 0 ? 0 : 1, i = mod(Math.round(s / ds), n), p = P.pos(s, q * (W(k, i) + 1.7 + az() * 2.6)); if (P.enBoxes(s, -30) || puente(i) || alt(p.x, p.y) - p.z < -2.7 || alt(p.x, p.y) - p.z > .7 || P.libre[k][i] < W(k, i) + 4.5 || alMuro(p.x, p.y) < 1.2 || enEdif(p.x, p.y) || mares.some(m => en(m, p.x, p.y)) || lugares.some(o => (p.x - o[0]) ** 2 + (p.y - o[1]) ** 2 < o[2] ** 2)) continue; g.push({ x: p.x, y: p.y, z: p.z, r: p.r + (q > 0 ? -Math.PI / 2 : Math.PI / 2) + (az() - .5) * .7, l: 1, h: .9 + az() * .16, w: 1, c: ro[az() * ro.length | 0] }); }
+      for (const p of g) { (az() < .62 ? fe : qu).push(p); gradas.push({ x: p.x, y: p.y, z: p.z - 3, r: p.r, l: 1.9, h: 3, w: 1.9, c: noche ? '#55515c' : urb ? '#b5ada0' : '#7f8a52' }); } if (g.length > 4) { const p = g[0], d = az() * ro.length | 0; bm.push({ x: p.x, y: p.y, z: p.z, l: .06, h: 5.2, w: .06, c: '#d8dadc' }); bs.push({ x: p.x, y: p.y, z: p.z + 4.5, r: az() * 6.28, l: 1, h: 1, w: 1, c: ro[d] }); } }, gradas = [];
+    for (const [, m] of frenadas) for (const a of [-95, -55, -5, 28, 62, 105]) for (const q of [1, -1]) if (az() < (bajo ? .3 : .75)) grupo(m * ds + a, q, 7 + az() * 9 | 0); for (let s = 40; s < P.L; s += bajo ? 420 : 150) grupo(s + az() * 80, az() < .5 ? 1 : -1, 5 + az() * 8 | 0);
+    vivos(inst(figura(true), matFesteja(uT), fe, true, 260), 230); vivos(inst(gPe, matPersona(uT), qu, true, 260), 230); inst(gCa, new THREE.MeshLambertMaterial(), gradas, false); inst(gCa, new THREE.MeshLambertMaterial(), bm); inst(bandera(), matBandera(uT), bs, true);
+    // cinta de seguridad con estacas del lado de afuera del alambrado
+    if (!urb) { const tC = T(lienzo(64, 16, (g, w, h) => { g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.fillStyle = PIANOS[cfg.id] || '#d3222c'; g.fillRect(0, 0, w / 2, h); })), mC = lam({ map: acostar(tC) }), es = []; for (const [, m] of frenadas) for (const q of [0, 1]) { const sg = q ? -1 : 1, i0 = m - Math.round(100 / ds), N = Math.round(210 / ds); let ok = true; for (let i = i0; i <= i0 + N; i++) if (P.enBoxes(i * ds, -30) || P.libre[q][mod(i, n)] < W(q, i) + 2 || puente(i)) ok = false; if (!ok) continue; const f = i => sg * (W(q, i) + 1.15); cinta(i0, N, i => [V(i, f(i), Z(i) + .92 - .1 * (i % 2)), V(i, f(i), Z(i) + 1.02 - .1 * (i % 2))], mC, 1.4); for (let i = i0; i <= i0 + N; i += 2) { const [x, y, z] = V(i, f(i), Z(i)); es.push({ x, y: -z, z: y - .5, l: .07, h: 1.6, w: .07, c: '#8a6a48' }); } } inst(gCa, new THREE.MeshLambertMaterial(), es); }
+    E.userData.borde = { pasto: ps.length, publico: fe.length + qu.length };
   }
   // --- Detalles propios ---
   if (mar) {
@@ -276,7 +301,7 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   }
   if (noche) { const mL = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.8, 7.4) }), c2 = []; for (let i = 0; i < n; i += 14) { const s = (i / 14) % 2 ? 1 : -1, q = W(s > 0 ? 0 : 1, i); cj(i * ds, s * (q + .7), 0, .25, 10, .25, '#3b3b42'); const p = P.pos(i * ds, s * (q - .8)); c2.push({ x: p.x, y: p.y, z: p.z + 9.9, r: p.r, l: .9, h: .2, w: 3.2 }); } inst(gCa, mL, c2); }
   // --- Volcar lo acumulado ---
-  jF.forEach((j, i) => j.mallas(mF[i], E, 2)); jT.mallas(conDetalle(new THREE.MeshLambertMaterial({ vertexColors: true, side: 2 }), .7), E, 1); jN.mallas(new THREE.MeshBasicMaterial({ vertexColors: true, side: 2 }), E, 0); jP.mallas(lam({ map: T(publico()), vertexColors: true, emissive: noche ? '#2a2630' : '#000' }), E, 1); jE.mallas(lam({ vertexColors: true }), E, 2);
+  jF.forEach((j, i) => j.mallas(mF[i], E, 2)); jT.mallas(conDetalle(new THREE.MeshLambertMaterial({ vertexColors: true, side: 2 }), .7), E, 1); jN.mallas(new THREE.MeshBasicMaterial({ vertexColors: true, side: 2 }), E, 0); jP.mallas(conHinchada(lam({ map: T(publico()), vertexColors: true, emissive: noche ? '#2a2630' : '#000' }), uT), E, 1); jE.mallas(lam({ vertexColors: true }), E, 2);
   inst(gCa, new THREE.MeshLambertMaterial(), cajas, true);
 
   // --- Ayuda: trazada ideal ---
@@ -295,7 +320,7 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
     /** Chispas por golpe o por tocar el piso. */
     chispas(a, k = 12, lat = 0) { const v = Math.max(a.v, 5); for (let i = 0; i < k; i++) { const p = rueda(a, -1.5 + Math.random() * 3, lat * .9 + (Math.random() - .5) * .8); pt.emitir(p[0], p[1] + .1, p[2], Math.cos(a.r) * v * (.4 + Math.random() * .4) + (Math.random() - .5) * 7, 1 + Math.random() * 4, -Math.sin(a.r) * v * (.4 + Math.random() * .4) + (Math.random() - .5) * 7, { t: .25 + Math.random() * .45, r: .07, crece: -.05, a: 1, c: [1, .62, .2], g: 9, luz: 1 }); } },
     animar(dt, cam, c, autos, alto = 600) {
-      const w = c.agua, g = Math.min(1, c.lluvia * 1.3); uMo.value = w; clima(g); uC.t.value += dt; cam.getWorldPosition(uCam); cielo.position.copy(uCam); tOl.offset.x += dt * .004; tOl.offset.y += dt * .0026;
+      const w = c.agua, g = Math.min(1, c.lluvia * 1.3); uMo.value = w; clima(g); uC.t.value += dt; uT.value = uC.t.value; cam.getWorldPosition(uCam); for (const [m, d] of cercanos) { const b = m.boundingSphere.center, r = m.boundingSphere.radius; m.visible = Math.hypot(b.x - uCam.x, b.z - uCam.z) < d + r; } cielo.position.copy(uCam); tOl.offset.x += dt * .004; tOl.offset.y += dt * .0026;
       cam.getWorldDirection(vCam); if (sol.castShadow) { const t = .146, X = Math.round((uCam.x + vCam.x * 48) / t) * t, ZZ = Math.round((uCam.z + vCam.z * 48) / t) * t; sol.target.position.set(X, uCam.y - 2, ZZ); } else sol.target.position.copy(uCam); sol.position.copy(sol.target.position).addScaledVector(dirSol, 260);
       ll.visible = c.lluvia > .04; if (ll.visible) { mLl.opacity = .12 + .3 * c.lluvia; for (let i = 0; i < NG; i++) { const q = go[i]; q[1] -= 22 * dt; if (q[1] < 0) q[1] += 16; const x = mod(q[0] - uCam.x, 40) - 20 + uCam.x, z = mod(q[2] - uCam.z, 40) - 20 + uCam.z, y = q[1] - 6 + uCam.y; pl[i * 6] = x; pl[i * 6 + 1] = y; pl[i * 6 + 2] = z; pl[i * 6 + 3] = x + .05; pl[i * 6 + 4] = y + .55; pl[i * 6 + 5] = z; } gl.attributes.position.needsUpdate = true; }
       if (dt) for (const a of autos) {
