@@ -3,7 +3,7 @@
 // Contabilidad por lo devengado, con partida doble: cada movimiento pasa por ingreso(), egreso(), mover() o invertir().
 import { EQUIPOS, CIRCUITOS, PUNTOS } from './data.js';
 
-export const FECHAS = 24, TOPE = 215, IMPUESTO = .2, VERSION = 3;
+export const FECHAS = 24, TOPE = 215, IMPUESTO = .2, VERSION = 4;
 /** Fechas de la temporada en curso: G.nf. Las partidas viejas terminan la suya de 15 y después pasan a 24. */
 /** Los valores por carrera están pensados para 15 fechas: así el año cuesta y rinde lo mismo con cualquier calendario. */
 const esc = G => 15 / G.nf; export const plazo = (G, n) => Math.round(n / esc(G));
@@ -107,7 +107,7 @@ const rinde = x => lim(.35 + (115 - x) / 90, .25, 1.1); // cuanto más arriba se
 const comp = (e, w = .6) => e.x.aero * w + e.x.chasis * (1 - w);
 export const fuerzaAuto = e => e.x.aero * .4 + e.x.chasis * .27 + e.x.motor * .33;
 /** Forma del fin de semana (-0,5 a 0,5): cambia por fecha y por auto, pero no gasta azar de la partida. */
-const AJ = { car: 13, afi: .013, tope: .038, fin: .06, pil: .016 }; // carácter del auto, peso y tope del circuito, puesta a punto y forma del piloto
+const AJ = { car: 13, afi: .013, tope: .038, fin: .034, pil: .016 }; // carácter del auto, peso y tope del circuito, puesta a punto y forma del piloto
 const forma = (G, k, f = G.fecha) => { let h = (G.sf * 13 + G.anio * 733 + f * 97 + k * 31 + 11) * 2654435761 % 4294967296; h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296 - .5; };
 /** Carácter del auto en la temporada: dónde rinde más y dónde menos. Suma cero, así que no lo hace mejor ni peor en el año. */
 export function caracter(G, i) { const v = RUBRO.map((_, k) => forma(G, 900 + i * 7 + k, 99)), m = (v[0] + v[1] + v[2]) / 3, t = Math.max(.01, ...v.map(x => Math.abs(x - m))); return v.map(x => (x - m) / t * AJ.car); }
@@ -120,8 +120,8 @@ export function afinidad(G, i, cir) {
 export function perfil(G) { const c = caracter(G, G.mi), n = G.equipos.length, v = RUBRO.map((a, k) => c[k] + (G.equipos[G.mi].x[a] - G.equipos.reduce((t, e) => t + e.x[a], 0) / n) * .5); return { mejor: v.indexOf(Math.max(...v)), peor: v.indexOf(Math.min(...v)) }; }
 /** 1 a favor, 0 neutral, -1 en contra. */
 export const conviene = (G, i, cir) => { const a = afinidad(G, i, cir); return a > .01 ? 1 : a < -.01 ? -1 : 0; };
-/** Puesta a punto del fin de semana: casi siempre cambia poco y a veces mucho, para bien o para mal. */
-export const finde = (G, i) => (forma(G, i) + forma(G, i + 300)) * AJ.fin * (forma(G, i + 600) > .32 ? 1.9 : 1);
+/** Puesta a punto del fin de semana: cambia poco, y alguna vez un poco más, para bien o para mal. */
+export const finde = (G, i) => (forma(G, i) + forma(G, i + 300)) * AJ.fin * (forma(G, i + 600) > .32 ? 1.3 : 1);
 /** Equipos en el formato que usa la simulación. El mejor de cada rubro vale 1 y el resto se mide contra él. */
 export function equiposSim(G, cir) {
   const w = PESO_AERO[cir], mc = Math.max(...G.equipos.map(e => comp(e, w))), mm = Math.max(...G.equipos.map(e => e.x.motor));
@@ -184,6 +184,7 @@ export const faltan = (G, p) => Math.max(1, Math.ceil((p.fechas - p.hecho) / vel
 export const cuandoTermina = (G, n) => { const f = G.fecha + n; return f <= G.nf ? { anio: G.anio, fecha: f, pasa: false } : { anio: G.anio + 1, fecha: f - G.nf, pasa: true }; };
 export function iniciarProyecto(G, area, tam, prox = false) {
   if (G.proyectos.length >= cupoProyectos(G)) return { ok: false, msg: 'No quedan lugares: esperá a que termine un proyecto o ampliá el centro de diseño.' };
+  if (tam === 'grande' && recorta(G)) return { ok: false, msg: 'Con esta confianza, el directorio solo aprueba retoques y paquetes.' };
   const e = estimar(G, area, tam), c = cuandoTermina(G, e.fechas), para = G.anio + (prox ? 1 : 0); G.proyectos.push({ id: G.cont++, area, tam, para, costo: e.costo, fechas: e.trabajo, hecho: 0, medio: e.medio, gastado: 0 }); anotar(G, 'proyecto'); if (prox) anotar(G, 'proximo');
   return { ok: true, msg: `${TAMANOS[tam].n} de ${AREAS[area].n.toLowerCase()} en marcha.${c.pasa ? ` No llega al cierre de ${G.anio}: la mejora entra al auto de ${c.anio} en la fecha ${c.fecha}.` : ''}` };
 }
@@ -193,6 +194,7 @@ export function cancelarProyecto(G, id) { G.proyectos = G.proyectos.filter(p => 
 export const costoObra = (G, k) => r2(OBRA[G.niveles[k] + 1] * INSTALACIONES[k].k), fechasObra = (G, k) => plazo(G, 2 + G.niveles[k]);
 export function construir(G, k) {
   if (G.niveles[k] >= 5) return { ok: false, msg: 'Ya está en el nivel máximo.' }; if (G.obras.some(o => o.k === k)) return { ok: false, msg: 'Esa obra ya está en curso.' };
+  if (frenaObras(G)) return { ok: false, msg: `El directorio no aprueba obras con la confianza por debajo de ${CONF.obras}.` };
   const c = costoObra(G, k); if (G.caja < c) return { ok: false, msg: 'No alcanza la caja para esta obra.' };
   mover(G, 'inv', -c); G.obras.push({ k, costo: c, fechas: fechasObra(G, k), hecho: 0 }); return { ok: true, msg: `Obra iniciada: ${INSTALACIONES[k].n}.` };
 }
@@ -293,10 +295,29 @@ export function control(G) {
 const logisticaHasta = (G, n) => { let a = 0, b = 0; for (let f = 0; f < G.nf; f++) { const c = viajes(G, circuito(G, f)); b += c; if (f < n) a += c; } return a / b; };
 
 // ---------- Directorio ----------
+/** Desde qué confianza aporta plata al empezar el año, y por debajo de cuál frena obras, recorta proyectos y despide al cierre. */
+export const CONF = { aporta: 75, obras: 45, recorte: 35, despido: 25 }, MEDIA = 55;
+/** Lo que suma confianza rinde cada vez menos cerca de 100; lo que resta vale entero. */
+const confiar = (G, d) => { G.dir.conf = lim(r2(G.dir.conf + (d > 0 ? d * Math.min(1, (100 - G.dir.conf) / 50) : d)), 0, 100); };
+export const frenaObras = G => G.dir.conf < CONF.obras, recorta = G => G.dir.conf < CONF.recorte;
+/** Puesto que pide el directorio: dos tercios el último resultado y un tercio la fuerza del auto, sin aflojar más de un puesto (dos si cambia el reglamento). */
+export function puestoPedido(ant, auto, cambio = false) { return ant ? lim(Math.round(ant * .65 + auto * .35), ant - 2, ant + (cambio ? 2 : 1)) : auto; }
 function objetivos(G) {
-  const E = EXIGENCIA[G.exig], fz = G.equipos.map((e, i) => ({ i, f: fuerzaAuto(e) + e.pilotos.reduce((s, id) => s + G.pilotos[id].nivel, 0) * .12 + e.fuerza * 8 })).sort((a, b) => b.f - a.f), exp = fz.findIndex(x => x.i === G.mi) + 1, n = G.equipos.length, pos = lim(exp + E.pos, 1, G.anio < 2028 ? n : n - 1); // las dos primeras temporadas al último solo se le pide no quebrar
- 
-  const caja = Math.max(5, Math.round(G.caja * .4)); G.dir = { conf: G.dir?.conf ?? 60, pos, caja };
+  const E = EXIGENCIA[G.exig], fz = G.equipos.map((e, i) => ({ i, f: fuerzaAuto(e) + e.pilotos.reduce((s, id) => s + G.pilotos[id].nivel, 0) * .12 + e.fuerza * 8 })).sort((a, b) => b.f - a.f), auto = fz.findIndex(x => x.i === G.mi) + 1, n = G.equipos.length, ant = G.hist.at(-1)?.pos || 0;
+  const pos = lim(puestoPedido(ant, auto, G.regla > G.anio + 3) + E.pos, 1, G.anio < 2028 ? n : n - 1); // las dos primeras temporadas al último solo se le pide no quebrar
+  G.dir = { conf: G.dir?.conf ?? 60, pos, caja: Math.max(5, Math.round(G.caja * .4)), ant, auto, meta: null };
+}
+/** Revisión de mitad de año: si el equipo está por debajo de lo pedido, fija una meta de puntos para las seis fechas siguientes. */
+function revisar(G, pos) {
+  const D = G.dir, f = G.fecha + 1, mios = G.ptsE[G.mi];
+  if (D.meta) {
+    const van = mios - D.meta.desde; if (van < D.meta.pts && f < D.meta.hasta) return null; const ok = van >= D.meta.pts; confiar(G, ok ? 8 : -6);
+    const t = ok ? `Cumpliste la meta del directorio: ${van} puntos de los ${D.meta.pts} que pedía.` : `No llegaste a la meta del directorio: ${van} puntos de los ${D.meta.pts} que pedía.`; D.meta = null; noticia(G, t, ok ? 'bueno' : 'malo'); return t;
+  }
+  if (f !== Math.round(G.nf / 2) || D.pos >= G.equipos.length) return null;
+  if (pos <= D.pos) { confiar(G, 3); const t = `Revisión de mitad de año: el directorio está conforme con el ${pos}.º puesto.`; noticia(G, t, 'bueno'); return t; }
+  const pts = Math.max(1, Math.ceil(Math.max(tablaE(G)[D.pos - 1].pts / f * 6 * .8, mios / f * 6 * 1.15))); D.meta = { pts, desde: mios, hasta: f + 6 }; confiar(G, -4);
+  const t = `Revisión de mitad de año: vas ${pos}.º y se esperaba el ${D.pos}.º. El directorio pide ${pts} ${pts === 1 ? 'punto' : 'puntos'} en las próximas 6 fechas.`; noticia(G, t, 'malo'); return t;
 }
 export const textosObjetivo = G => [G.dir.pos >= G.equipos.length ? 'Completar la temporada: este año no se exige un puesto' : `Terminar ${G.dir.pos}.º o mejor en constructores`, `Cerrar el año con US$ ${G.dir.caja} M o más en caja`, 'No superar el tope presupuestario'];
 
@@ -361,11 +382,12 @@ export function cerrarFecha(G, res) {
   for (const p of Object.values(G.pilotos)) if (p.eq >= 0) { const ed = edad(G, p); if (p.nivel < p.pot) p.nivel = r2(p.nivel + (p.pot - p.nivel) * (.011 + (p.eq === G.mi ? .0025 * G.niveles.simu : .006)) * esc(G)); else if (ed > 35) p.nivel = r2(p.nivel - .03 * esc(G) * (ed - 35)); }
   if (G.fecha >= plazo(G, 7)) for (const p of Object.values(G.pilotos)) if (p.eq >= 0 && p.eq !== G.mi && !p.firmo && p.hasta <= G.anio && az(G) < .13 * esc(G)) { p.hasta = G.anio + 1 + (az(G) * 3 | 0); if (p.nivel > 82) noticia(G, `${p.n} renueva con ${G.equipos[p.eq].nombre}.`); }
   // Directorio
-  if (G.fecha >= plazo(G, 2)) G.dir.conf = r2(G.dir.conf + lim((G.dir.pos - pos) * .9 + .4, -3.2, 2.6) * esc(G)); if (G.caja < 0) G.dir.conf -= 6; if (M.some(r => r.pos === 1 && !r.abandono)) G.dir.conf += 3 * esc(G); G.dir.conf = lim(r2(G.dir.conf), 0, 100);
+  if (G.fecha >= plazo(G, 2)) { const d = G.dir.pos - pos; confiar(G, lim(d * .5, -2, 1.6) * esc(G)); } if (G.caja < 0) confiar(G, -6); if (M.some(r => r.pos === 1 && !r.abandono)) confiar(G, 2 * esc(G));
+  const rev = revisar(G, pos); if (rev) avisos.push(rev);
   const cierre = ult ? cierreAnual(G, pos) : null;
   G.libro.push({ anio: G.anio, fecha: G.fecha + 1, cir: cir.id, ...G.per, caja: G.caja }); const per = G.per; G.per = periodo(); if (G.libro.length > 144) G.libro = G.libro.filter(p => p.anio > G.anio - 5);
   if (G.rojo >= 3) G.fin = 'quiebra'; else if (G.dir.conf <= 0 && G.fecha >= plazo(G, 5)) G.fin = 'despido';
-  if (ult) { G.fase = 'cierre'; G.cierre = cierre; if (cierre.conf < 25 && !G.fin) G.fin = 'despido'; } else { G.fecha++; ofertas(G); if (G.fecha % plazo(G, 5) === 0) candidatos(G); }
+  if (ult) { G.fase = 'cierre'; G.cierre = cierre; if (cierre.conf < CONF.despido && !G.fin) G.fin = 'despido'; } else { G.fecha++; ofertas(G); if (G.fecha % plazo(G, 5) === 0) candidatos(G); }
   return { avisos, per, pos, R };
 }
 function cierreAnual(G, pos) {
@@ -373,7 +395,7 @@ function cierreAnual(G, pos) {
   if (ex > 0) { const grave = ex > G.tope * .05; egreso(G, 'otros', ex * (grave ? 1 : .5)); G.castigoProx = grave ? .2 : .1; noticia(G, `Superaste el tope por US$ ${plata(ex)} M: multa y ${grave ? 20 : 10} % menos de desarrollo el año próximo.`, 'malo'); }
   const res = resultado(acumulado(G)); if (res > 0) { G.imp = r2(res * IMPUESTO); G.per.egr.impuesto = r2(G.per.egr.impuesto + G.imp); }
   const okP = pos <= G.dir.pos, okC = G.caja >= G.dir.caja, t = textosObjetivo(G); c.obj = [{ t: t[0], ok: okP }, { t: t[1], ok: okC }, { t: t[2], ok: ex <= 0 }];
-  G.dir.conf = lim(r2(G.dir.conf + (okP ? 14 + Math.min(10, (G.dir.pos - pos) * 4) : -Math.min(26, 10 + (pos - G.dir.pos) * 5)) + (okC ? 6 : -10) + (ex <= 0 ? 2 : -12)), 0, 100); c.conf = G.dir.conf; const gan = resultado(acumulado(G)); if (G.caja > 90 && gan > 0) { c.div = r2(Math.min(gan, (G.caja - 90) * .5)); mover(G, 'fin', -c.div); G.resAnt = r2(G.resAnt - c.div); noticia(G, `El directorio retira US$ ${plata(c.div)} M como dividendos.`); } c.res = resultado(acumulado(G)); c.caja = G.caja;
+  confiar(G, (okP ? 6 + Math.min(12, (G.dir.pos - pos) * 4) : 0) + (okC ? 3 : 0) + (ex <= 0 ? 1 : 0)); confiar(G, (okP ? 0 : -Math.min(24, 7 + (pos - G.dir.pos) * 4)) - (okC ? 0 : 7) - (ex <= 0 ? 0 : 10)); c.conf = G.dir.conf; const gan = resultado(acumulado(G)); if (G.caja > 90 && gan > 0) { c.div = r2(Math.min(gan, (G.caja - 90) * .5)); mover(G, 'fin', -c.div); G.resAnt = r2(G.resAnt - c.div); noticia(G, `El directorio retira US$ ${plata(c.div)} M como dividendos.`); } c.aporte = c.conf >= CONF.aporta && G.caja <= 90 ? r2(6 + (c.conf - CONF.aporta) * .3) : 0; c.res = resultado(acumulado(G)); c.caja = G.caja;
   const P = tablaP(G); c.campeon = P[0].p.n; c.campeonE = tablaE(G)[0].e.nombre; G.hist.push({ anio: c.anio, pos, pts: c.pts, vic: G.vic[G.mi] || 0, res: c.res, caja: c.caja, campeon: c.campeon, campeonE: c.campeonE }); return c;
 }
 
@@ -387,13 +409,16 @@ function alargar(G) {
 }
 /** Pone al día una partida guardada con una versión anterior. Devuelve null si no se puede usar. */
 export function migrar(G) {
-  if (!G || typeof G !== 'object' || ![1, 2, 3].includes(G.v)) return null;
+  if (!G || typeof G !== 'object' || ![1, 2, 3, 4].includes(G.v)) return null;
   if (G.v === 1) { G.v = 2; G.nf = 15; for (const p of G.proyectos) { p.para = G.anio + (p.prox ? 1 : 0); delete p.prox; } G.manejo = manejo0(); G.guia = { h: {}, cerrada: true }; }
   if (G.v === 2) { G.v = 3; G.sf = G.sem % 99991; }
+  if (G.v === 3) { // el puesto pedido se rehace solo si el año todavía no empezó: cambiarlo con la temporada en marcha no sería justo
+    G.v = 4; if (!G.fin && G.fase === 'temporada') { const viejo = G.dir.pos, caja = G.dir.caja; if (!G.fecha && G.hist.length) { objetivos(G); G.dir.caja = caja; } noticia(G, `El directorio cambia su forma de evaluar${G.dir.pos !== viejo ? `: ahora pide terminar ${G.dir.pos}.º o mejor` : ''}. La confianza cuesta más y tiene consecuencias.`); }
+  }
   return G;
 }
 export function nuevaTemporada(G) {
-  const T = tablaE(G), n = G.equipos.length, mi = G.equipos[G.mi]; G.resAnt = r2(G.resAnt + resultadoAnio(G)); if (G.nf !== FECHAS) alargar(G); G.anio++; G.fecha = 0; G.fase = 'temporada'; G.cierre = null; G.castigo = G.castigoProx || 0; G.castigoProx = 0; G.carreras = [];
+  const T = tablaE(G), n = G.equipos.length, mi = G.equipos[G.mi]; G.resAnt = r2(G.resAnt + resultadoAnio(G)); if (G.nf !== FECHAS) alargar(G); G.anio++; G.fecha = 0; G.fase = 'temporada'; const ap = G.cierre?.aporte || 0; G.cierre = null; G.castigo = G.castigoProx || 0; G.castigoProx = 0; G.carreras = [];
   T.forEach((x, k) => { x.e.posAnt = k + 1; x.e.prest = r2(lim(x.e.prest * .6 + .4 * (n - 1 - k) / (n - 1), .05, 1)); });
   // Auto nuevo: se conserva parte de la ventaja; con reglamento nuevo, mucho menos
   const cambio = G.anio >= G.regla, keep = cambio ? .35 : .72, med = {}; for (const a of ['aero', 'chasis', 'motor']) med[a] = G.equipos.reduce((s, e) => s + e.x[a], 0) / n;
@@ -403,7 +428,9 @@ export function nuevaTemporada(G) {
   mercadoAnual(G);
   // Contratos de personal y patrocinios
   for (const k in JEFES) if (G.jefes[k].hasta < G.anio) { const j = G.jefes[k]; G.jefes[k] = jefe(G, k, 45 + az(G) * 6); noticia(G, `Venció el contrato de ${j.n}. ${G.jefes[k].n} asume en ${JEFES[k].n.toLowerCase()}.`, 'malo'); }
-  for (const s of G.patro) if (s.desde <= G.anio && s.hasta < G.anio) noticia(G, `Terminó el contrato con ${s.marca}.`); G.patro = G.patro.filter(s => s.hasta >= G.anio); G.ofertas = []; candidatos(G); ofertas(G); ofertas(G); G.tope = r2(G.tope * 1.015); objetivos(G); G.ppto = sugerirPresupuesto(G); G.pptoOk = false;
+  for (const s of G.patro) if (s.desde <= G.anio && s.hasta < G.anio) noticia(G, `Terminó el contrato con ${s.marca}.`); G.patro = G.patro.filter(s => s.hasta >= G.anio); G.ofertas = []; candidatos(G); ofertas(G); ofertas(G); G.tope = r2(G.tope * 1.015); objetivos(G); G.dir.conf = r2(G.dir.conf + (MEDIA - G.dir.conf) * .35);
+  if (ap) { mover(G, 'fin', ap); G.capital = r2(G.capital + ap); noticia(G, `El directorio respalda tu gestión y aporta US$ ${plata(ap)} M de capital.`, 'bueno'); }
+  G.ppto = sugerirPresupuesto(G); G.pptoOk = false;
   return G;
 }
 function mercadoAnual(G) {

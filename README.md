@@ -35,12 +35,13 @@ Cada temporada tiene 24 fechas, una por circuito. El jugador decide:
 - **Fábrica:** seis instalaciones, dotación y cinco jefaturas.
 - **Pilotos y patrocinadores:** ofertas, renovaciones, indemnizaciones y bonos por objetivos. En calidad alta, las marcas que firmás van pintadas en tu auto.
 - **Finanzas:** estado de resultados, flujo de fondos, balance, presupuesto contra real, préstamos y bienes de uso con amortización lineal. Hay un tope presupuestario con sanciones.
-- **Directorio:** fija objetivos. La gestión termina por despido (confianza menor a 25 al cierre del año) o por quiebra (tres fechas seguidas en descubierto).
+- **Directorio:** pide un puesto que sale del último resultado (dos tercios) y de la fuerza del auto (un tercio), sin aflojar más de un puesto por año (dos si cambia el reglamento). A mitad de temporada revisa: si vas por debajo, pide una cantidad de puntos en seis fechas.
+- **Confianza (0 a 100):** cuesta más subirla cerca de 100, y cada año nuevo vuelve en parte hacia 55. Con 75 o más al cierre, el directorio aporta capital (salvo que sobre caja); debajo de 45 no aprueba obras; debajo de 35, tampoco rediseños; con menos de 25 al cierre, te despide. La gestión también termina por quiebra (tres fechas seguidas en descubierto).
 - **Muro de boxes:** ritmo, gomas y paradas de los dos autos en vivo, con velocidad hasta 16×, o salto directo al resultado.
 
 - **Manejar:** el auto elegido lo conduce el usuario (también la clasificación, si quiere) y el compañero corre en automático. El nivel de los rivales va de 0 a 100 y se ajusta después de cada carrera manejada, comparando el puesto obtenido con el que le corresponde al auto.
 - **Circuitos a favor y en contra:** cada circuito pide curvas rápidas, curvas lentas o rectas, y cada auto tiene un carácter que cambia por temporada y se compensa en el año. Lo desarrollado en cada área también cuenta. Se ve en Auto, en el calendario y antes de cada carrera.
-- **Fines de semana cambiantes:** la puesta a punto varía por equipo y por fecha, los rivales a veces se despistan (más con lluvia) y hay más roturas. En temporadas simuladas, los cuatro equipos grandes suman cerca del 76 % de los puntos.
+- **Fines de semana cambiantes:** la puesta a punto varía por equipo y por fecha, los rivales a veces se despistan (más con lluvia) y hay más roturas. En temporadas simuladas, los cuatro primeros suman entre el 82 y el 85 % de los puntos.
 - **Primeros pasos:** en la primera temporada, una lista corta de tareas en Resumen. Se puede cerrar.
 
 La partida se guarda en el navegador después de cada decisión. Desde **Copia de la partida** se descarga en un archivo o se copia como código, y se carga en otro dispositivo. Al cargar se controla que esté completa y que el balance cierre; la partida que estaba en curso queda guardada como anterior.

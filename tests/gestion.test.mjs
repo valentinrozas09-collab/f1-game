@@ -76,6 +76,16 @@ for (const eq of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, null]) {
   while (G.fecha < 13 && !G.fin) { if (pide('patro')) g.aceptarPatro(G, G.ofertas.find(o => g.lugarPatro(G, o) > 0).id); if (pide('proyecto')) g.iniciarProyecto(G, 'aero', 'chico'); if (pide('proximo') && g.iniciarProyecto(G, 'aero', 'chico', true).ok) break; G.pptoOk = true; for (const x of ['cuentas', 'copia', 'dotacion']) if (pide(x)) g.marcarGuia(G, x); g.cerrarFecha(G, carreraRapida(G)); } assert(G.fin || g.guia(G) === null, `guía sin terminar, equipo ${eq}`);
 }
 console.log('Guía OK');
+// Directorio: el pedido sigue al último resultado, la confianza no se queda en 100, la revisión pone una meta y tiene consecuencias.
+{
+  assert.deepEqual([[7, 11], [7, 7], [7, 3], [0, 9], [1, 1], [12, 12]].map(([a, b]) => g.puestoPedido(a, b)), [8, 7, 6, 9, 1, 12]); assert.equal(g.puestoPedido(2, 12), 3); assert.equal(g.puestoPedido(2, 12, true), 4);
+  const orden = (G, p) => { const L = G.equipos.map((_, i) => i).filter(i => i !== G.mi); L.splice(p - 1, 0, G.mi); return L.flatMap(i => G.equipos[i].pilotos.map(pid => ({ pid, ei: i, abandono: false, dano: 0 }))); }, anio = (G, p, h = 99) => { while (G.fase !== 'cierre' && !G.fin && G.fecha < h) { g.cerrarFecha(G, orden(G, p)); verificar(G); } return G; }, nueva = () => { const G = g.crear({ eq: 5, semilla: 21 }); G.dir.pos = 7; return G; };
+  const A = anio(nueva(), 7); assert(A.dir.conf > 60 && A.dir.conf < 85, `cumplir justo suma poco: ${A.dir.conf}`); const c0 = A.dir.conf; g.nuevaTemporada(A); verificar(A); assert(A.dir.conf < c0 && A.dir.pos >= 6 && A.dir.pos <= 8, 'desgaste y pedido cerca del último puesto');
+  const B = anio(nueva(), 1); assert(B.cierre.conf >= g.CONF.aporta && B.dir.conf < 100); B.cierre.aporte ||= 7; const cap = B.capital, ap = B.cierre.aporte; g.nuevaTemporada(B); cerca(B.capital, cap + ap, 'aporte de capital'); cerca(B.per.fin, ap, 'aporte en el flujo de fondos'); verificar(B);
+  const C = anio(nueva(), 11, 12); assert(C.dir.meta && C.dir.meta.pts >= 1 && C.dir.meta.hasta === 18, 'meta de mitad de año'); const D = JSON.parse(JSON.stringify(C)), c1 = C.dir.conf; anio(C, 11, 18); assert(!C.dir.meta && C.dir.conf < c1, 'meta no cumplida'); anio(D, 2, 13); assert(!D.dir.meta && D.dir.conf > C.dir.conf, 'meta cumplida antes de tiempo');
+  C.dir.conf = 40; C.caja = 300; assert(!g.construir(C, 'taller').ok); C.proyectos = []; assert(g.iniciarProyecto(C, 'aero', 'grande').ok); C.proyectos = []; C.dir.conf = 30; assert(!g.iniciarProyecto(C, 'aero', 'grande').ok && g.iniciarProyecto(C, 'aero', 'mediano').ok);
+  const V = g.crear({ eq: 5, semilla: 4 }); anio(V, 7); g.nuevaTemporada(V); V.v = 3; V.dir = { conf: 100, pos: 11, caja: 20 }; const W = JSON.parse(JSON.stringify(V)); g.migrar(V); assert(V.v === 4 && V.dir.pos <= 8 && V.dir.caja === 20 && V.dir.conf === 100, 'sin empezar el año, el pedido se rehace'); W.fecha = 3; g.migrar(W); assert.equal(W.dir.pos, 11, 'con el año en marcha se respeta'); verificar(g.migrar(V)); console.log('Directorio OK');
+}
 // Circuitos y fines de semana: se compensan en el año, no cambian al volver a entrar y mezclan el orden sin invertirlo.
 {
   let g4 = 0, tot = 0; const suman = G => new Set(G.ptsE.map((p, i) => p ? i : -1).filter(i => i >= 0)).size, L = [];
