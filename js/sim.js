@@ -34,7 +34,7 @@ export class Auto {
       vuelta: 0, volante: 0, goma: 'medio', desg: 0, usadas: new Set(), bat: 1, impulso: false, dano: 0, frenando: false, acel: 0,
       pideBox: false, sigGoma: 'medio', box: null, tBox: 0, paradas: 0, fin: false, tFin: 0, vueltasFin: 0, abandono: false,
       tVuelta: 0, ultima: 0, mejor: 0, valida: true, sancion: 0, avisos: 0, ritmo: 1, off: 0, reaccion: .2, plan: null,
-      mio: false, orden: 'normal', auto: true, falla: 0, motivo: '', golpes: 0, fuera: 0, fueraV: 0, derrape: 0, muroT: 0, rebufo: 0, temp: 72, comb: COMB, ala: 0, vib: 0, humo: 0, sup: 0, pAc: 0, pFr: 0, ax: 0, bloqueo: false, patina: false, error: 0, contra: 0, uso: .4, px: 0, py: 0, pr: 0, pz: 0,
+      mio: false, orden: 'normal', auto: true, falla: 0, grave: false, motivo: '', golpes: 0, fuera: 0, fueraV: 0, derrape: 0, muroT: 0, rebufo: 0, temp: 72, comb: COMB, ala: 0, vib: 0, humo: 0, sup: 0, pAc: 0, pFr: 0, ax: 0, bloqueo: false, patina: false, error: 0, contra: 0, uso: .4, px: 0, py: 0, pr: 0, pz: 0,
     });
   }
 }
@@ -148,7 +148,8 @@ export class Carrera {
     if (this.fase === 'carrera' && this.op.modo === 'carrera' && this.tFase < a.reaccion) return;
     let mu = this.mu(a), ord = RITMOS[a.orden], rit = a.jugador ? .97 : a.ritmo * ord.v, vm = this.vAdm(a, mu, rit);
     if (a.fin) vm = Math.min(vm * .8, 60);
-    if (a.error > 0) { a.error -= dt; vm *= .955; } else if (!a.jugador && !a.box && this.op.modo === 'carrera' && this.azar() < dt * (.004 + (1 - a.piloto.nivel) * .8) * ord.e) { a.error = 1.6; a.off += this.azar() < .5 ? 1.2 : -1.2; }
+    const cao = this.op.caos ? (this.agua > .3 ? 3 : 1.4) : 1;
+    if (a.error > 0) { a.error -= dt; vm *= a.grave ? .6 : .955; } else if (!a.jugador && !a.box && this.op.modo === 'carrera' && this.azar() < dt * (.004 + (1 - a.piloto.nivel) * .8) * ord.e * cao) { a.error = 1.6; a.grave = !!this.op.caos && !a.fin && this.t > 15 && this.azar() < .22; if (a.grave) { a.error = 3.2; this.avisar('despiste', a.mio ? `Se despista ${a.piloto.n}` : null, { a }); } a.off += this.azar() < .5 ? 1.2 : -1.2; }
     const u = P.u(a.s), lim0 = P.hw - 1.1;
     // --- ¿Entrar a boxes? ---
     if (!a.jugador && !a.fin && !a.box && this.op.modo === 'carrera') this.decidirBox(a, u);

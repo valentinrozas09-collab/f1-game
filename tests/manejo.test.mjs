@@ -15,7 +15,7 @@ function robot(c, a) { // apunta a la trazada, respeta la velocidad de cada curv
 }
 function correr(soltar) {
   const E = g.equiposSim(G, cfg.id); if (soltar) E[0].falla = 0; const A = E.flatMap((e, i) => e.pilotos.map((p, j) => { const a = new Auto(e, p, i); a.mio = i === G.mi; a.jugador = a.mio && j === 0; return a; })), ju = A.find(a => a.jugador), otro = A.find(a => a.mio && !a.jugador), f = q => (q.equipo.carga * .6 + q.equipo.motor * .4) * q.piloto.nivel, esp = A.filter(q => q !== ju && f(q) > f(ju)).length + 1; Object.assign(ju, { riel: false, sigGoma: 'duro' });
-  const c = new Carrera(P, A, { vueltas: 6, dificultad: 'dificil', ritmo: g.ritmoRival(G), clima: 'seco', danos: true, modo: 'carrera', ayudas: {} }, azar); c.grilla(A.slice().sort((a, b) => f(b) - f(a)));
+  const c = new Carrera(P, A, { vueltas: 6, dificultad: 'dificil', ritmo: g.ritmoRival(G), clima: 'seco', danos: true, caos: true, modo: 'carrera', ayudas: {} }, azar); c.grilla(A.slice().sort((a, b) => f(b) - f(a)));
   for (let t = 0; t < 1500 && A.some(a => !a.fin && !a.abandono); t += H) { if (ju.jugador && ju.vuelta === 3 && !ju.paradas && !ju.box) ju.pideBox = true; if (soltar && ju.jugador && ju.vuelta === 1) c.soltarMando(ju); c.paso(H, ju.jugador ? robot(c, ju) : undefined); c.eventos.length = 0; }
   const r = c.resultado(), pos = r.findIndex(x => x.a === ju) + 1; assert(A.every(a => a.fin || a.abandono), 'terminan todos'); assert(otro.abandono || otro.paradas >= 1, 'el compañero para solo'); return { ju, pos, esp, c };
 }

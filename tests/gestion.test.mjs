@@ -76,3 +76,13 @@ for (const eq of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, null]) {
   while (G.fecha < 13 && !G.fin) { if (pide('patro')) g.aceptarPatro(G, G.ofertas.find(o => g.lugarPatro(G, o) > 0).id); if (pide('proyecto')) g.iniciarProyecto(G, 'aero', 'chico'); if (pide('proximo') && g.iniciarProyecto(G, 'aero', 'chico', true).ok) break; G.pptoOk = true; for (const x of ['cuentas', 'copia', 'dotacion']) if (pide(x)) g.marcarGuia(G, x); g.cerrarFecha(G, carreraRapida(G)); } assert(G.fin || g.guia(G) === null, `guía sin terminar, equipo ${eq}`);
 }
 console.log('Guía OK');
+// Circuitos y fines de semana: se compensan en el año, no cambian al volver a entrar y mezclan el orden sin invertirlo.
+{
+  let g4 = 0, tot = 0; const suman = G => new Set(G.ptsE.map((p, i) => p ? i : -1).filter(i => i >= 0)).size, L = [];
+  for (let k = 1; k <= 6; k++) {
+    const G = g.crear({ eq: 5, semilla: k * 17 }); assert.deepEqual(g.equiposSim(G, 'monza'), g.equiposSim(G, 'monza')); assert.deepEqual(Object.keys(g.PIDE).sort(), Array.from({ length: 24 }, (_, f) => g.circuito(G, f).id).sort());
+    for (const i of [0, 5, 10]) { const c = g.caracter(G, i), A = Object.keys(g.PIDE).map(q => g.afinidad(G, i, q)); cerca(c[0] + c[1] + c[2], 0, 'carácter'); assert(Math.abs(A.reduce((a, b) => a + b)) / 24 < .004, 'un auto no gana en promedio'); assert(Math.max(...A) > .01 && Math.min(...A) < -.01); }
+    while (G.fase !== 'cierre' && !G.fin) g.cerrarFecha(G, carreraRapida(G)); const T = g.tablaE(G); g4 += T.slice(0, 4).reduce((s, x) => s + x.pts, 0); tot += T.reduce((s, x) => s + x.pts, 0); L.push(suman(G));
+  }
+  const V = JSON.parse(readFileSync(new URL('./partida-v1.json', import.meta.url))); assert(Number.isFinite(g.migrar(V).sf)); assert(g4 / tot < .88, g4 / tot); console.log(`Paridad (modelo rápido): cuatro primeros ${Math.round(g4 / tot * 100)} %, equipos con puntos ${L.join(' ')}`);
+}

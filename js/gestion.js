@@ -3,7 +3,7 @@
 // Contabilidad por lo devengado, con partida doble: cada movimiento pasa por ingreso(), egreso(), mover() o invertir().
 import { EQUIPOS, CIRCUITOS, PUNTOS } from './data.js';
 
-export const FECHAS = 24, TOPE = 215, IMPUESTO = .2, VERSION = 2;
+export const FECHAS = 24, TOPE = 215, IMPUESTO = .2, VERSION = 3;
 /** Fechas de la temporada en curso: G.nf. Las partidas viejas terminan la suya de 15 y después pasan a 24. */
 /** Los valores por carrera están pensados para 15 fechas: así el año cuesta y rinde lo mismo con cualquier calendario. */
 const esc = G => 15 / G.nf; export const plazo = (G, n) => Math.round(n / esc(G));
@@ -46,6 +46,12 @@ export const RUBROS = {
 export const EN_TOPE = ['personal', 'idi', 'operacion', 'repuestos', 'instal']; // rubros que cuentan para el tope presupuestario
 const LOGISTICA = { melbourne: 3, shanghai: 2.6, suzuka: 2.6, bahrein: 2.4, yeda: 2.4, miami: 2.5, montreal: 2.5, monaco: 1.7, barcelona: 1.6, spielberg: 1.6, silverstone: 1.5, spa: 1.6, hungaroring: 1.6, zandvoort: 1.6, monza: 1.6, madrid: 1.6, baku: 2.2, singapur: 2.6, austin: 2.6, mexico: 2.6, interlagos: 2.7, vegas: 2.6, lusail: 2.4, yas: 2.4 }, MOTORES = 1.1;
 const PESO_AERO = { melbourne: .58, shanghai: .6, suzuka: .7, bahrein: .52, yeda: .52, miami: .55, montreal: .42, monaco: .35, barcelona: .68, spielberg: .55, silverstone: .7, spa: .62, hungaroring: .5, zandvoort: .64, monza: .5, madrid: .5, baku: .42, singapur: .38, austin: .62, mexico: .5, interlagos: .62, vegas: .55, lusail: .68, yas: .55 };
+/** Qué pide cada circuito, de 1 a 5: [curvas rápidas, curvas lentas, rectas]. Valores del juego. */
+export const PIDE = { melbourne: [3, 3, 3], shanghai: [3, 3, 4], suzuka: [5, 2, 2], bahrein: [2, 4, 4], yeda: [4, 1, 5], miami: [3, 3, 4], montreal: [1, 4, 5], monaco: [1, 5, 1], barcelona: [5, 3, 2], spielberg: [3, 2, 5], silverstone: [5, 2, 3], spa: [4, 1, 5], hungaroring: [3, 5, 1], zandvoort: [4, 4, 1], monza: [1, 2, 5], madrid: [3, 4, 3], baku: [1, 4, 5], singapur: [2, 5, 1], austin: [4, 3, 3], mexico: [2, 4, 4], interlagos: [3, 3, 4], vegas: [1, 3, 5], lusail: [5, 2, 2], yas: [2, 4, 3] };
+export const TIPOS = ['curvas rápidas', 'curvas lentas', 'rectas'];
+export const pideTxt = c => { const m = PIDE[c], L = TIPOS.filter((_, k) => m[k] >= 4); return L.length ? L.join(' y ') : m[0] === m[1] && m[1] === m[2] ? 'un auto equilibrado' : TIPOS[m.indexOf(Math.max(...m))]; };
+const RUBRO = ['aero', 'chasis', 'motor'], partes = c => { const s = PIDE[c][0] + PIDE[c][1] + PIDE[c][2]; return PIDE[c].map(v => v / s); };
+const MEDIO = [0, 1, 2].map(k => CIRCUITOS.reduce((s, c) => s + partes(c.id)[k], 0) / CIRCUITOS.length);
 const viajes = (G, c) => LOGISTICA[c.id] * esc(G);
 export const EXIGENCIA = { baja: { n: 'Accesible', rival: .88, caja: 1.35, pos: 1 }, media: { n: 'Normal', rival: 1, caja: 1, pos: 0 }, alta: { n: 'Exigente', rival: 1.12, caja: .75, pos: -1 } };
 // Fuerza económica de cada equipo (0 a 1), en el orden de EQUIPOS. Estimación de juego.
@@ -101,14 +107,28 @@ const rinde = x => lim(.35 + (115 - x) / 90, .25, 1.1); // cuanto más arriba se
 const comp = (e, w = .6) => e.x.aero * w + e.x.chasis * (1 - w);
 export const fuerzaAuto = e => e.x.aero * .4 + e.x.chasis * .27 + e.x.motor * .33;
 /** Forma del fin de semana (-0,5 a 0,5): cambia por fecha y por auto, pero no gasta azar de la partida. */
-const forma = (G, k) => { let h = (G.anio * 733 + G.fecha * 97 + k * 31 + 11) * 2654435761 % 4294967296; h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296 - .5; };
+const AJ = { car: 13, afi: .013, tope: .038, fin: .06, pil: .016 }; // carácter del auto, peso y tope del circuito, puesta a punto y forma del piloto
+const forma = (G, k, f = G.fecha) => { let h = (G.sf * 13 + G.anio * 733 + f * 97 + k * 31 + 11) * 2654435761 % 4294967296; h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296 - .5; };
+/** Carácter del auto en la temporada: dónde rinde más y dónde menos. Suma cero, así que no lo hace mejor ni peor en el año. */
+export function caracter(G, i) { const v = RUBRO.map((_, k) => forma(G, 900 + i * 7 + k, 99)), m = (v[0] + v[1] + v[2]) / 3, t = Math.max(.01, ...v.map(x => Math.abs(x - m))); return v.map(x => (x - m) / t * AJ.car); }
+/** Cuánto le conviene un circuito a un equipo (en agarre). Junta el carácter del auto con lo desarrollado en cada área. */
+export function afinidad(G, i, cir) {
+  const w = partes(cir), c = caracter(G, i), n = G.equipos.length; let s = 0;
+  RUBRO.forEach((a, k) => { s += (w[k] - MEDIO[k]) * (c[k] + (G.equipos[i].x[a] - G.equipos.reduce((t, e) => t + e.x[a], 0) / n) * .5); }); return AJ.tope * Math.tanh(s * AJ.afi / AJ.tope);
+}
+/** Dónde rinde mejor y peor el auto propio, contando lo desarrollado: índices de TIPOS. */
+export function perfil(G) { const c = caracter(G, G.mi), n = G.equipos.length, v = RUBRO.map((a, k) => c[k] + (G.equipos[G.mi].x[a] - G.equipos.reduce((t, e) => t + e.x[a], 0) / n) * .5); return { mejor: v.indexOf(Math.max(...v)), peor: v.indexOf(Math.min(...v)) }; }
+/** 1 a favor, 0 neutral, -1 en contra. */
+export const conviene = (G, i, cir) => { const a = afinidad(G, i, cir); return a > .01 ? 1 : a < -.01 ? -1 : 0; };
+/** Puesta a punto del fin de semana: casi siempre cambia poco y a veces mucho, para bien o para mal. */
+export const finde = (G, i) => (forma(G, i) + forma(G, i + 300)) * AJ.fin * (forma(G, i + 600) > .32 ? 1.9 : 1);
 /** Equipos en el formato que usa la simulación. El mejor de cada rubro vale 1 y el resto se mide contra él. */
 export function equiposSim(G, cir) {
   const w = PESO_AERO[cir], mc = Math.max(...G.equipos.map(e => comp(e, w))), mm = Math.max(...G.equipos.map(e => e.x.motor));
   return G.equipos.map((e, i) => {
-    const mio = i === G.mi, q = mio ? lim(G.niveles.boxes / 5 * .45 + G.jefes.mecanicos.nivel / 100 * .35 + Math.min(1, G.dot.mec / 200) * .2, 0, 1) : .42 + .42 * e.fuerza;
-    return { id: e.id, nombre: e.nombre, color: e.color, c1: e.c1, c2: e.c2, c3: e.c3, carga: 1 - (mc - comp(e, w)) * .0019 + forma(G, i) * .02, motor: 1 - (mm - e.x.motor) * .001, pit: (1 - q) * 1.7 - .4, falla: lim(.13 - .0014 * e.x.fiab, .012, .13),
-      cuida: lim(1.12 - (e.x.chasis - 40) * .002 - (mio ? (G.jefes.pista.nivel - 55) * .0025 : e.fuerza * .05), .85, 1.15), pilotos: e.pilotos.map(id => { const p = G.pilotos[id]; return { n: p.n, a: p.a, num: p.num, nivel: nivelSim(p.nivel) + forma(G, 50 + p.num) * .012, pid: id }; }) };
+    const d = afinidad(G, i, cir) + finde(G, i), mio = i === G.mi, q = mio ? lim(G.niveles.boxes / 5 * .45 + G.jefes.mecanicos.nivel / 100 * .35 + Math.min(1, G.dot.mec / 200) * .2, 0, 1) : .42 + .42 * e.fuerza;
+    return { id: e.id, nombre: e.nombre, color: e.color, c1: e.c1, c2: e.c2, c3: e.c3, carga: 1 - (mc - comp(e, w)) * .0019 + d, motor: 1 - (mm - e.x.motor) * .001 + d * .4, pit: (1 - q) * 1.7 - .4, falla: lim(.26 - .0028 * e.x.fiab, .02, .26),
+      cuida: lim(1.12 - (e.x.chasis - 40) * .002 - (mio ? (G.jefes.pista.nivel - 55) * .0025 : e.fuerza * .05), .85, 1.15), pilotos: e.pilotos.map(id => { const p = G.pilotos[id]; return { n: p.n, a: p.a, num: p.num, nivel: nivelSim(p.nivel) + forma(G, 50 + p.num) * AJ.pil, pid: id }; }) };
   });
 }
 const VIEJO = ['suzuka', 'monaco', 'monza', 'interlagos', 'vegas'].map(id => CIRCUITOS.find(c => c.id === id));
@@ -281,7 +301,7 @@ export const textosObjetivo = G => [G.dir.pos >= G.equipos.length ? 'Completar l
 // ---------- Partida nueva ----------
 /** op: { eq: índice de EQUIPOS o null, propia: {nombre, c1, c2, c3}, exigencia, vueltas, semilla } */
 export function crear(op) {
-  const G = { v: VERSION, nf: FECHAS, sem: op.semilla || (Math.random() * 2e9 | 0) + 7, anio: 2026, fecha: 0, fase: 'temporada', exig: op.exigencia || 'media', vueltas: op.vueltas || 10, cont: 1, usados: [], pilotos: {}, equipos: [], noticias: [], libro: [], per: periodo(), caja: 0, cxc: 0, imp: 0, resAnt: 0, tope: TOPE, castigo: 0,
+  const sem = op.semilla || (Math.random() * 2e9 | 0) + 7, G = { v: VERSION, nf: FECHAS, sem, sf: sem % 99991, anio: 2026, fecha: 0, fase: 'temporada', exig: op.exigencia || 'media', vueltas: op.vueltas || 10, cont: 1, usados: [], pilotos: {}, equipos: [], noticias: [], libro: [], per: periodo(), caja: 0, cxc: 0, imp: 0, resAnt: 0, tope: TOPE, castigo: 0,
     proyectos: [], obras: [], bienes: [], prestamos: [], patro: [], ofertas: [], futuros: [null, null], prox: { aero: 0, chasis: 0, motor: 0, fiab: 0 }, ptsE: [], ptsP: {}, vic: {}, mejorPos: {}, hist: [], carreras: [], rojo: 0, regla: 2030, fin: null, manejo: manejo0(), guia: { h: {}, cerrada: false } };
   for (let i = 0; i < 6; i++) az(G); const E = EXIGENCIA[G.exig];
   EQUIPOS.forEach((e, i) => {
@@ -365,8 +385,9 @@ function alargar(G) {
 }
 /** Pone al día una partida guardada con una versión anterior. Devuelve null si no se puede usar. */
 export function migrar(G) {
-  if (!G || typeof G !== 'object' || ![1, 2].includes(G.v)) return null;
+  if (!G || typeof G !== 'object' || ![1, 2, 3].includes(G.v)) return null;
   if (G.v === 1) { G.v = 2; G.nf = 15; for (const p of G.proyectos) { p.para = G.anio + (p.prox ? 1 : 0); delete p.prox; } G.manejo = manejo0(); G.guia = { h: {}, cerrada: true }; }
+  if (G.v === 2) { G.v = 3; G.sf = G.sem % 99991; }
   return G;
 }
 export function nuevaTemporada(G) {

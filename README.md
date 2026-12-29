@@ -39,6 +39,8 @@ Cada temporada tiene 24 fechas, una por circuito. El jugador decide:
 - **Muro de boxes:** ritmo, gomas y paradas de los dos autos en vivo, con velocidad hasta 16×, o salto directo al resultado.
 
 - **Manejar:** el auto elegido lo conduce el usuario (también la clasificación, si quiere) y el compañero corre en automático. El nivel de los rivales va de 0 a 100 y se ajusta después de cada carrera manejada, comparando el puesto obtenido con el que le corresponde al auto.
+- **Circuitos a favor y en contra:** cada circuito pide curvas rápidas, curvas lentas o rectas, y cada auto tiene un carácter que cambia por temporada y se compensa en el año. Lo desarrollado en cada área también cuenta. Se ve en Auto, en el calendario y antes de cada carrera.
+- **Fines de semana cambiantes:** la puesta a punto varía por equipo y por fecha, los rivales a veces se despistan (más con lluvia) y hay más roturas. En temporadas simuladas, los cuatro equipos grandes suman cerca del 76 % de los puntos.
 - **Primeros pasos:** en la primera temporada, una lista corta de tareas en Resumen. Se puede cerrar.
 
 La partida se guarda en el navegador después de cada decisión. Desde **Copia de la partida** se descarga en un archivo o se copia como código, y se carga en otro dispositivo. Al cargar se controla que esté completa y que el balance cierre; la partida que estaba en curso queda guardada como anterior.
@@ -49,7 +51,7 @@ Las partidas de versiones anteriores (15 fechas) terminan su temporada con el ca
 
 - **Real:** trazado y longitud de los circuitos, equipos, pilotos, números y puntaje. También la planta y ubicación de edificios, calles, bosques, lagos y trampas de leca (OpenStreetMap / Overture), y el relieve de todos los circuitos menos Mónaco y Singapur (medición satelital, suavizada).
 - **Estimado:** el rendimiento de cada auto (`motor` y `carga` en `js/data.js`) se definió a partir del orden final del campeonato de constructores 2026; no son datos técnicos. También el relieve de Mónaco y Singapur (el satélite mide techos, no calles), la probabilidad de lluvia de cada fecha, la línea de largada y el lado de los boxes (deducidos de los edificios del mapa; en Madrid y Yeda no se pudieron confirmar), el ancho de pista, los muros, los boxes, las tribunas agregadas, el aspecto de las fachadas y la altura de los edificios que el mapa no informa.
-- **Valores de juego:** en el modo carrera, todos los importes, sueldos, contratos, niveles de pilotos, instalaciones y personal son inventados o estimados para equilibrar la partida. No son datos reales de los equipos. Los patrocinadores, las jefaturas y los pilotos sin equipo son ficticios.
+- **Valores de juego:** en el modo carrera, todos los importes, sueldos, contratos, niveles de pilotos, instalaciones y personal son inventados o estimados para equilibrar la partida. No son datos reales de los equipos. También lo que pide cada circuito y el carácter de cada auto. Los patrocinadores, las jefaturas y los pilotos sin equipo son ficticios.
 - **Ubicación aproximada:** la vuelta al mundo de Suzuka, el puente del viejo óvalo de Monza los barcos de Mónaco y los edificios característicos agregados en Singapur, Bakú, Baréin, Montreal, Spielberg, Yas Marina y Shanghái. Interlagos no tiene leca cargada en el mapa y por eso no aparece.
 
 ## Física
