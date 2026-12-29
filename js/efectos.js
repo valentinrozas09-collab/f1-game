@@ -9,7 +9,7 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*vn(p);p=p*2.03+17.
 export function crearCielo({ arriba, horizonte, sol, noche, nubes, bajo }) {
   const u = { a: { value: arriba }, b: { value: horizonte }, s: { value: sol.clone().normalize() }, nub: { value: nubes }, t: { value: 0 }, no: { value: noche ? 1 : 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(4200, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, defines: { OCT: bajo ? 3 : 5 },
-    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999999;}',
     fragmentShader: `uniform vec3 a,b,s;uniform float nub,t,no;varying vec3 p;${RUIDO}
     void main(){vec3 d=normalize(p);float h=max(d.y,0.);vec3 c=mix(b,a,pow(clamp(h*1.5,0.,1.),.55));
       float sd=max(dot(d,s),0.);
@@ -21,7 +21,7 @@ export function crearCielo({ arriba, horizonte, sol, noche, nubes, bajo }) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }));
-  m.renderOrder = -10; m.frustumCulled = false; return m;
+  m.renderOrder = 10; m.frustumCulled = false; return m;
 }
 
 /** Partículas en un solo objeto: humo, polvo, piedras, chispas y rocío. */
@@ -41,7 +41,7 @@ export function crearParticulas(N) {
 export function crearHuellas(N = 900) {
   const p = new Float32Array(N * 12), c = new Float32Array(N * 16), ix = []; for (let i = 0; i < N; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); g.setIndex(ix);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.frustumCulled = false; m.renderOrder = 1; let k = 0;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, forceSinglePass: true, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); m.frustumCulled = false; m.renderOrder = 1; let k = 0;
   m.sumar = (a, b, w, al, tono = .015) => { const dx = b[0] - a[0], dz = b[2] - a[2], h = Math.hypot(dx, dz) || 1, nx = -dz / h * w / 2, nz = dx / h * w / 2; p.set([a[0] + nx, a[1], a[2] + nz, a[0] - nx, a[1], a[2] - nz, b[0] + nx, b[1], b[2] + nz, b[0] - nx, b[1], b[2] - nz], k * 12); for (let q = 0; q < 4; q++) c.set([tono, tono, tono, al], k * 16 + q * 4); k = (k + 1) % N; g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; };
   return m;
 }

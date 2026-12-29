@@ -1,6 +1,7 @@
 // Modelo 3D del monoplaza, construido por código. Adelante = +X, arriba = +Y, izquierda = -Z.
 import * as THREE from '../vendor/three.module.min.js';
 import { lienzo, LETRA } from './texturas.js';
+import { indexar } from './optimo.js';
 const mezcla = (a, b, c, d, t) => a.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3));
 /** Normales suaves salvo en las aristas de más de 38 grados. */
 function suavizar(g) {
@@ -179,7 +180,7 @@ matGoma.customProgramCacheKey = () => 'goma'; matGoma.onBeforeCompile = s => { s
   float an=u*38.,g1=rz(vec2(an*2.,vO.z*70.)),g2=rz(vec2(an*26.,vO.z*190.));float ban=(1.-la)*go;diffuseColor.rgb*=mix(1.,.85+.3*g1+.35*(g2-.5),ban);diffuseColor.rgb+=ban*vec3(.006,.006,.005)*smoothstep(.5,.95,g1);diffuseColor.rgb*=mix(1.,.9+.2*rz(vec2(r*160.,an*.7)),la*go);
   float di=step(r,.7);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.55+.6*rz(vec2(an*1.5,r*14.)))+vec3(.02,.014,.008),di*.8);mate=ban*(g1-.5)*.3;}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-mate,.3,1.);'); };
 const cPin = {}, cGeo = {}, cRue = {}, cNum = {}, cNom = {};
-const calco = (w, h, f) => { const t = lienzo(w, h, f); return new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
+const calco = (w, h, f) => { const t = lienzo(w, h, f); return new THREE.MeshStandardMaterial({ map: t, transparent: true, forceSinglePass: true, side: THREE.DoubleSide, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
 const claro = c => new THREE.Color(c).getHSL({}).l > .55;
 const dorsal = (num, e) => calco(128, 64, g => { g.font = `800 58px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; const l = claro(e.c1); g.strokeStyle = l ? '#fff' : '#000'; g.fillStyle = l ? '#111' : '#fff'; g.strokeText(num, 64, 34); g.fillText(num, 64, 34); });
 const letrero = (txt, fondo, liso) => calco(512, 96, g => { if (liso) { g.fillStyle = liso; g.fillRect(0, 0, 512, 96); } g.font = `800 74px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = claro(fondo) ? '#111' : '#fff'; g.fillText(txt.toUpperCase(), 256, 52, 500); });
@@ -189,30 +190,39 @@ const luzT = new THREE.MeshBasicMaterial({ color: '#400' }), luzOn = new THREE.M
 const geoLuz = new THREE.BoxGeometry(.04, .1, .12), geoNum = new THREE.PlaneGeometry(.5, .25), geoNom = new THREE.PlaneGeometry(1, .19), geoDisco = new THREE.RingGeometry(.09, .165, 24);
 
 const unir = L => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3]]) { const o = []; for (const [G, x, y] of L) for (const q of G) { const a = q.attributes[k].array; for (let i = 0; i < a.length; i += 3) k === 'position' ? o.push(a[i] + x, a[i + 1] + y, a[i + 2]) : o.push(a[i], a[i + 1], a[i + 2]); } g.setAttribute(k, new THREE.Float32BufferAttribute(o, n)); } return g; };
+/** Piezas fijas del auto en dos mallas (pintura y carbono). La pintura lleva atrás, sin dibujarse, el resto del auto: así la sombra sale en una sola orden. */
+const fijo = (C, sano) => {
+  const v = g => g.attributes.position.count, P = unir(sano ? [[[C.c[0]], 0, 0], [[C.t[0]], 0, 0]] : [[[C.c[0]], 0, 0]]), K = unir(sano ? [[[C.c[1]], 0, 0], [[C.t[1]], 0, 0]] : [[[C.c[1]], 0, 0]]), R = []; for (const [x, z, w, r] of EJES) { const g = new THREE.CylinderGeometry(r, r, w * .94, 30).rotateX(Math.PI / 2).toNonIndexed().translate(0, 0, z); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(v(g) * 3), 3)); R.push([[g], x, r]); }
+  const S = unir([[[P, K], 0, 0], ...(sano ? [[C.d, 2.55, .155]] : []), [C.a, -2.5, .855], ...R]), n = v(P), g = indexar(S); g.setDrawRange(0, n); g.userData.n = n; return [g, indexar(K)];
+};
+const EJES = [[1.6, .82, .3, .345], [1.6, -.82, .3, .345], [-1.75, .79, .38, .355], [-1.75, -.79, .38, .355]];
 /** Crea el auto. Devuelve un Group con .poner(auto, dt, lluvia) para animarlo, .goma(color) y .lejos(sí/no). */
 export function crearAuto(equipo, piloto, colorGoma, bajo = false, propio = false) {
   const g = new THREE.Group(); g.rotation.order = 'YZX'; g.userData.auto = true; const kP = equipo.id + propio + (equipo.marcas || ''), mP = bajo ? matSimple : cPin[kP] ||= pintura(decoracion(equipo, propio)), mC = bajo ? matSimple : matFibra, C = cGeo[equipo.id] ||= { c: carroceria(equipo), t: trompa(equipo), d: flapD(equipo), a: flapT(equipo) }, chicos = [];
-  const pieza = (k, x = 0, y = 0) => { const q = new THREE.Group(); C[k].forEach((geo, i) => { const m = new THREE.Mesh(geo, i ? mC : k === 'd' || k === 'a' ? matLisa : mP); m.castShadow = m.receiveShadow = true; q.add(m); }); q.position.set(x, y, 0); g.add(q); return q; };
+  const pieza = (k, x = 0, y = 0) => { const q = new THREE.Group(); C[k].forEach((geo, i) => { if (!geo.attributes.position.count) return; const m = new THREE.Mesh(geo, i ? mC : matLisa); m.receiveShadow = true; q.add(m); }); q.position.set(x, y, 0); g.add(q); return q; };
   if (bajo) { const m = new THREE.Mesh(C.u ||= unir([[C.c, 0, 0], [C.t, 0, 0], [C.d, 2.55, .155], [C.a, -2.5, .855]]), matSimple); g.add(m); } // una sola pieza: menos trabajo para el celular
-  else pieza('c'); const tr = bajo ? g : pieza('t'), fD = bajo ? new THREE.Group() : pieza('d', 2.55, .155), fT = bajo ? new THREE.Group() : pieza('a', -2.5, .855); if (bajo) { fT.position.set(-2.5, .855, 0); g.add(fT); }
+  const F = !bajo && (C.f ||= [fijo(C, true), fijo(C, false)]), mF = []; if (F) for (const i of [0, 1]) { const m = new THREE.Mesh(F[0][i], i ? mC : mP); m.receiveShadow = true; g.add(m); mF.push(m); }
+  if (F) { const m = mF[0]; m.castShadow = true; m.onBeforeShadow = (r, o, c, s, geo) => { geo.setDrawRange(0, Infinity); }; m.onAfterShadow = (r, o, c, s, geo) => { geo.setDrawRange(0, geo.userData.n); }; }
+  const fD = bajo ? new THREE.Group() : pieza('d', 2.55, .155), fT = bajo ? new THREE.Group() : pieza('a', -2.5, .855); if (bajo) { fT.position.set(-2.5, .855, 0); g.add(fT); }
   const s = new THREE.Mesh(geoSombra, matSombra); s.position.y = .035; g.add(s); s.material = bajo ? matSombra : (matSombra.suave ||= Object.assign(matSombra.clone(), { opacity: .55 }));
   const pon = (geo, mat, x, y, z, rx, ry, rz, e = 1, o = 'YXZ') => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz, o); m.scale.setScalar(e); g.add(m); chicos.push(m); return m; };
   const mn = cNum[piloto.num + equipo.id] ||= dorsal(piloto.num, equipo), nm = cNom[equipo.id] ||= [letrero(equipo.nombre, equipo.c1), letrero(equipo.nombre, equipo.c1, equipo.c1)];
   pon(geoNum, mn, 1.98, .505, 0, -Math.PI / 2 + .16, -Math.PI / 2, 0, .8); for (const q of [1, -1]) { pon(geoNum, mn, -1.85, .84, q * .03, 0, q > 0 ? 0 : Math.PI, 0, .8); if (bajo) pon(geoNom, nm[0], -.28, .475, q * .815, q * -.12, q > 0 ? .05 : Math.PI - .05, 0, .95); }
   { const m = pon(geoNom, nm[1], -.19, .062, 0, 0, -Math.PI / 2, 0, .95); m.scale.y = .66; g.remove(m); fT.add(m); }
   const luz = new THREE.Mesh(geoLuz, luzT); luz.position.set(-2.52, .31, 0); g.add(luz);
-  const R = [], mD = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  for (const [x, z, w, r] of [[1.6, .82, .3, .345], [1.6, -.82, .3, .345], [-1.75, .79, .38, .355], [-1.75, -.79, .38, .355]]) {
-    const p = new THREE.Group(), m = new THREE.Mesh(undefined, bajo ? matRueda : matGoma); m.castShadow = true; m.userData = { w, r }; p.position.set(x, r, z); p.add(m); g.add(p); R.push(p); if (!bajo && x > 0) for (const q of [1, -1]) { const d = new THREE.Mesh(geoDisco, mD); d.position.z = q * w * .46; p.add(d); chicos.push(d); }
+  let lej = false; const discos = [], R = [], mD = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, forceSinglePass: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const [x, z, w, r] of EJES) {
+    const p = new THREE.Group(), m = new THREE.Mesh(undefined, bajo ? matRueda : matGoma); m.userData = { w, r }; p.position.set(x, r, z); p.add(m); g.add(p); R.push(p); if (!bajo && x > 0) for (const q of [1, -1]) { const d = new THREE.Mesh(geoDisco, mD); d.position.z = q * w * .46; p.add(d); discos.push(d); }
   }
   let gAct = null, rot = 0, calor = 0, t = 0;
-  g.goma = c => { if (c === gAct) return; gAct = c; for (const p of R) { const m = p.children[0], { w, r } = m.userData; m.geometry = cRue[c + w] ||= rueda(w, r, c); } };
-  g.goma(colorGoma); g.lejos = si => { for (const c of chicos) c.visible = !si; };
+  g.goma = c => { if (c === gAct) return; gAct = c; for (const p of R) { const m = p.children[0], { w, r } = m.userData; m.geometry = cRue[c + w] ||= indexar(rueda(w, r, c)); } };
+  g.goma(colorGoma); g.lejos = si => { lej = si; for (const c of chicos) c.visible = !si; };
   g.poner = (a, dt, agua = 0) => {
     t += dt; rot -= (a.bloqueo ? .15 : a.patina ? 1.6 : 1) * a.v * dt / .35; for (const p of R) p.children[0].rotation.z = rot; R[0].rotation.y = R[1].rotation.y = a.volante * .3;
-    calor += ((a.frenando && a.v > 25 ? 1 : 0) - calor) * Math.min(1, dt * (a.frenando ? 2.2 : 1.1)); mD.color.setRGB(3.2 * calor ** 1.5, .7 * calor ** 2, .08 * calor ** 3);
-    luz.material = a.frenando || (agua > .2 && t % .5 < .25) ? luzOn : luzT; if (!bajo) fT.rotation.z = -.5 * (a.ala || 0); fD.rotation.z = -.32 * (a.ala || 0); if (!bajo) tr.visible = fD.visible = !(a.dano > .55);
+    calor += ((a.frenando && a.v > 25 ? 1 : 0) - calor) * Math.min(1, dt * (a.frenando ? 2.2 : 1.1)); mD.color.setRGB(3.2 * calor ** 1.5, .7 * calor ** 2, .08 * calor ** 3); for (const d of discos) d.visible = !lej && calor > .015;
+    luz.material = a.frenando || (agua > .2 && t % .5 < .25) ? luzOn : luzT; if (!bajo) fT.rotation.z = -.5 * (a.ala || 0); fD.rotation.z = -.32 * (a.ala || 0); if (!bajo) { const s = !(a.dano > .55); fD.visible = s; mF.forEach((m, i) => { m.geometry = F[s ? 0 : 1][i]; }); }
     if (a.vib && a.v > 10) g.position.y += Math.random() * .022;
   };
+  const mueve = new Set([g, fD, fT, ...R, ...R.map(p => p.children[0])]); g.traverse(o => { if (!mueve.has(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); // lo que no se mueve respecto del auto se calcula una sola vez
   return g;
 }
