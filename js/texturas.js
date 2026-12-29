@@ -1,10 +1,21 @@
-// Texturas dibujadas por código. Nada se baja de otros sitios.
+// Texturas: unas dibujadas por código y otras hechas con fotos de materiales (carpeta texturas/). Nada se baja de otros sitios.
 import * as THREE from '../vendor/three.module.min.js';
 export function lienzo(w, h, f, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export const LETRA = '"Saira Condensed","Arial Narrow",sans-serif', R = Math.random;
+const FOTOS = {};
+/** Foto de un material. Devuelve enseguida una textura neutra (gris que no cambia nada) y la completa cuando termina de bajar; si no baja, el juego sigue igual. */
+export function foto(n) {
+  if (FOTOS[n]) return FOTOS[n];
+  const re = n.endsWith('relieve'), c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = re ? '#8080d4' : '#898989'; g.fillRect(0, 0, 1, 1);
+  const u = FOTOS[n] = { value: null }, arma = i => { const t = new THREE.Texture(i); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = re ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }; u.value = arma(c);
+  u.lista = fetch(`texturas/${n}.jpg`).then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(b => createImageBitmap(b)).then(i => { const v = u.value; u.value = arma(i); v.dispose(); }).catch(() => { delete FOTOS[n]; });
+  return u;
+}
+/** Sombreador: la foto en dos tamaños mezclados por manchas, para que no se note la repetición. Devuelve 1 donde no cambia nada. */
+export const GLSL_FOTO = 'vec3 fo(sampler2D t,vec2 p,float m){return 4.*mix(texture2D(t,p).rgb,texture2D(t,mat2(.8,.6,-.6,.8)*p*.71+.37).rgb,smoothstep(.38,.62,m));}';
 /** Ruido repetible en tres escalas: R grano fino, G manchas medianas, B manchas grandes. */
 export function ruido(n = 256) {
   const capa = c => { const q = Float32Array.from({ length: c * c }, R), o = new Float32Array(n * n), s = c / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x * s, v = y * s, i = u | 0, j = v | 0, f = u - i, g = v - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), i2 = (i + 1) % c, j2 = (j + 1) % c; o[y * n + x] = (q[j * c + i] * (1 - a) + q[j * c + i2] * a) * (1 - b) + (q[j2 * c + i] * (1 - a) + q[j2 * c + i2] * a) * b; } return o; };

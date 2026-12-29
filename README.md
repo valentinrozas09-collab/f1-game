@@ -64,7 +64,7 @@ El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transfe
 - `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
 - `js/gestion.js`: modelo del modo carrera (economía, desarrollo, mercado y temporadas), sin pantalla. `js/oficina.js`: sus pantallas. `js/muro.js`: órdenes durante la carrera. `js/partida.js`: copia de la partida.
-- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
+- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `texturas/`: fotos de materiales, que se bajan solo en calidad alta; `tools/texturas.py` las prepara. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
 - `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
 - `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.
 
@@ -77,6 +77,8 @@ Trazados: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), © 20
 Edificios, calles, vegetación y agua (`mapas/`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) y [Overture Maps Foundation](https://overturemaps.org), versión 2026-12-16.0. Esos archivos derivados se distribuyen bajo la [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen/Tilezen, a partir de SRTM, GMTED2010, NED y otras [fuentes públicas](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+Fotos de materiales (`texturas/`): [Poly Haven](https://polyhaven.com), licencia [CC0](https://polyhaven.com/license). Asphalt Pit Lane (Dimitrios Savva), Leafy Grass (Charlotte Baglioni), Gravel Floor (Jenelle van Heerden y Matterfield), Coast Sand 01 (Rob Tuytel), Concrete Wall 007 (Dario Barresi, Rico Cilliers y Charlotte Baglioni), Painted Plaster Wall y Clay Roof Tiles 02 (Amal Kumar). Están adaptadas para el juego.
 
 Motor gráfico: [three.js](https://threejs.org), licencia MIT.
 
