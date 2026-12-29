@@ -212,7 +212,7 @@ function pintura(tex, e) {
       float q=rz(vec2(vO.x*2.2,vO.y*70.+vO.z*38.))*.65+rz(vec2(vO.x*90.,vO.y*110.+vO.z*70.))*.35;sucio=clamp(smoothstep(.34,.05,vO.y)*.6+smoothstep(.7,.0,abs(vO.x-.85))*smoothstep(.42,.15,vO.y)*.25+smoothstep(-2.1,-2.7,vO.x)*.08,0.,1.)*smoothstep(.2,.85,q)*${tex ? '.7' : '0.'};
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.043,.04),sucio*.6);
       vec3 ce=floor(vO*700.);float lj=1.-smoothstep(.25,1.1,length(fwidth(vO))*700.);diffuseColor.rgb*=1.+es*lj*(fract(sin(dot(ce,vec3(12.98,78.23,37.7)))*4375.5)-.45)*.55;}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.8,sucio),.3,esc_);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-sucio),1.,esc_);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=(1.-sucio*.8)*(1.-esc_);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.8,sucio),.3,esc_);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor*(1.-sucio),1.,esc_);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=(1.-sucio*.8)*(1.-esc_);').replace('#include <lights_fragment_end>', BRILLO(1.1, 5));
   }; return m;
 }
 const matLisa = pintura(null);
@@ -221,10 +221,17 @@ function pinturaSimple(tex) {
   const m = matSimple.clone(); m.customProgramCacheKey = () => 'simple'; m.onBeforeCompile = s => { PASA(s); s.uniforms.td = { value: tex }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float pin;varying float vPin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPin=pin;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARS}varying float vPin;uniform sampler2D td;`).replace('#include <color_fragment>', `#include <color_fragment>\nif(vPin>.5){${CALCO}}`); }; return m;
 }
+/** Limita el destello del sol: sin esto, con el sol bajo de frente la pieza se quema en blanco. a: base, b: barniz. */
+const BRILLO = (a, b) => `#include <lights_fragment_end>
+{float h_=max(max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.g),reflectedLight.directSpecular.b);reflectedLight.directSpecular*=min(1.,${a.toFixed(1)}/max(h_,.001));
+#ifdef USE_CLEARCOAT
+float k_=max(clearcoatSpecularDirect.r,max(clearcoatSpecularDirect.g,clearcoatSpecularDirect.b));clearcoatSpecularDirect*=min(1.,${b.toFixed(1)}/max(k_,.001));
+#endif
+}`;
 /** Fibra de carbono: sarga de 2 x 2 con mechas de 1 cm; de lejos se funde en un tono parejo. */
 const matFibra = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, metalness: .2, clearcoat: .7, clearcoatRoughness: .12, side: THREE.DoubleSide });
 matFibra.customProgramCacheKey = () => 'fibra'; matFibra.onBeforeCompile = s => { PASA(s); SOMBRA(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARS}float mecha,vis;`).replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 n=abs(vNo);vec2 p=(n.y>n.x&&n.y>n.z?vO.xz:n.z>n.x?vO.xy:vO.zy)*95.;vec2 c=floor(p),f=fract(p);float cu=mod(c.x+c.y,4.)<2.?1.:0.,b=cu>.5?f.y:f.x,h=cu>.5?f.x:f.y,ve=1.-smoothstep(.25,.9,max(fwidth(p.x),fwidth(p.y)));
-  vis=step(-.07,vO.x)*step(vO.x,.1)*step(.66,vO.y)*step(vO.y,.93)*step(abs(vO.z),.14);mecha=((cu>.5?.55:-.45)+.35*sin(h*3.1416)-.5*pow(abs(b*2.-1.),4.))*ve*(1.-vis);diffuseColor.rgb*=1.45+1.25*mecha;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.5,.16,.03),vec3(.04,.12,.42),smoothstep(.72,.86,vO.y)),vis);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor-.16*mecha,.2,1.),.12,vis);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.95,vis);'); };
+  vis=step(-.07,vO.x)*step(vO.x,.1)*step(.66,vO.y)*step(vO.y,.93)*step(abs(vO.z),.14);mecha=((cu>.5?.55:-.45)+.35*sin(h*3.1416)-.5*pow(abs(b*2.-1.),4.))*ve*(1.-vis);diffuseColor.rgb*=1.45+1.25*mecha;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.5,.16,.03),vec3(.04,.12,.42),smoothstep(.72,.86,vO.y)),vis);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor-.16*mecha,.2,1.),.12,vis);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.95,vis);').replace('#include <lights_fragment_end>', BRILLO(.3, 1.6)); };
 /** Inscripción del flanco: una vuelta entera, dos veces el mismo texto. */
 const tFlanco = lienzo(4096, 256, (g, w, h) => { g.fillStyle = 'rgba(255,255,255,.0042)'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; for (const q of [0, 1]) { const x = w * (.25 + q * .5); g.font = `800 120px ${LETRA}`; g.fillText('GRAN PREMIO', x, 72, 800); g.font = `700 56px ${LETRA}`; g.globalAlpha = .6; g.fillText('RODADO 18  305/720', x, 204, 640); g.globalAlpha = 1; } }); tFlanco.anisotropy = 16;
 /** Llanta desplegada (horizontal: ángulo; vertical: radio). R tono, G y B inclinación del relieve, A metal. Nueve rayos dobles, tuerca, bulones y labio torneado. */

@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { conHojas } from './borde.js';
 
 /** Distancia (en metros, con 60 grados de campo visual) a la que un árbol pasa de geometría a imagen, y ancho del cambio gradual. */
-const CAMBIO = 135, BANDA = 14, RUIDO = 'float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
+const CAMBIO = 95, BANDA = 10, RUIDO = 'float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}';
 /** Distancia aparente: con teleobjetivo lo lejano se ve grande, así que cuenta como más cerca. */
 const APAR = 'float apar(vec3 o){return distance(o.xz,cameraPosition.xz)*1.7320508/projectionMatrix[1][1];}';
 
