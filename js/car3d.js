@@ -50,7 +50,6 @@ class Malla { // acumula triángulos con color por vértice
 
 const NEGRO = '#101113', CARB = '#1b1d20';
 const matPint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, metalness: .1, clearcoat: 1, clearcoatRoughness: .06, side: THREE.DoubleSide, envMapIntensity: 1.25 });
-const matCarb = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25, side: THREE.DoubleSide });
 const matRueda = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.DoubleSide });
 const matSimple = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .1, side: THREE.DoubleSide });
 
@@ -126,7 +125,60 @@ function rueda(ancho, r, banda) {
   }
   return suavizar(m.geo());
 }
-const cGeo = {}, cRue = {}, cNum = {}, cNom = {};
+// --- Terminaciones de calidad alta: decoración pintada sobre la carrocería, trama de carbono e inscripciones de las gomas ---
+const LX = 5.8, LY = 1.1, LZ = 1.9, ALTO = LY * 2 + LZ; // metros que cubre la decoración: costado derecho, izquierdo y vista de arriba
+const VARS = 'varying vec3 vO,vNo;', PASA = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vNo=normal;'); };
+const MARCAS = ['Norvexa', 'Altiplano', 'Kirunda', 'Vulcora', 'Brisalba', 'Orbilán', 'Tecnopampa', 'Quimeral', 'Lumbrera', 'Cargosur', 'Zentrika', 'Marfesa', 'Polarkit', 'Fintura', 'Aerolinde', 'Nubarrón', 'Granvía', 'Oxidiana', 'Temploran', 'Sirocal', 'Bravonte', 'Hexalume', 'Pampero', 'Dínamo'];
+/** Decoración del equipo. Las marcas son inventadas; en el modo carrera el auto propio lleva las que firmó. */
+function decoracion(e, nitida) {
+  const S = (nitida ? 2048 : 1024) / LX, k = [...e.id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0, M = [...(e.marcas || []), ...MARCAS.map((_, i) => MARCAS[(k + i * 7) % MARCAS.length])], est = k % 4;
+  const t = lienzo(LX * S | 0, ALTO * S | 0, g => {
+    g.scale(S, S); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const X = x => x + 2.85, letra = (txt, x, y, al, an, c, esp) => { g.save(); g.translate(X(x), y); if (esp) g.scale(-1, 1); g.fillStyle = c; g.font = `800 ${al * 100}px ${LETRA}`; g.scale(.01, .01); g.fillText(txt.toUpperCase(), 0, 0, an * 100); g.restore(); };
+    const s1 = claro(e.c1) ? '#101214' : '#ffffff', s2 = claro(e.c2) ? '#101214' : '#ffffff', faja = (p, c, a = 1) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(X(x), y) : g.moveTo(X(x), y)); g.closePath(); g.fill(); g.globalAlpha = 1; };
+    for (const q of [0, 1]) {
+      const y0 = q * LY, Y = y => y0 + LY - y, F = (p, c, a) => faja(p.map(([x, y]) => [x, Y(y)]), c, a); g.save(); g.beginPath(); g.rect(0, y0, LX, LY); g.clip();
+      // franjas del pontón y de la cubierta del motor, distintas según el equipo
+      if (est === 0) for (let i = 0; i < 5; i++) F([[-.72 - i * .11, .1], [-.68 - i * .11 + .02 * i, .1], [-.5 - i * .11 + .02 * i, .6], [-.54 - i * .11, .6]], e.c3, .95 - i * .15);
+      if (est === 1) { F([[.36, .3], [-1.1, .3], [-1.3, .22], [.36, .25]], e.c3); F([[.36, .235], [-1.35, .205], [-1.4, .19], [.36, .215]], e.c2); }
+      if (est === 2) for (let i = 0; i < 26; i++) for (let j = 0; j < 9; j++) { const r = .026 * (1 - i / 26); g.fillStyle = e.c2; g.beginPath(); g.arc(X(-1 + i * .05 + (j % 2) * .025), Y(.2 + j * .045), r, 0, 7); g.fill(); }
+      if (est === 3) { F([[-.55, .1], [-1.02, .1], [-.75, .62], [-.45, .62]], e.c2); F([[-.48, .1], [-.53, .1], [-.43, .62], [-.38, .62]], e.c3); }
+      F([[-1.42, .98], [-1.56, .98], [-1.86, .6], [-1.72, .6]], e.c3, .95); F([[-1.6, .98], [-1.64, .98], [-1.94, .6], [-1.9, .6]], e.c3, .8); F([[2.2, .345], [.7, .5], [.7, .478], [2.2, .335]], e.c3);
+      letra(e.nombre, -.14, Y(.49), .14, .72, s1, q); letra(M[1], -.16, Y(.385), .055, .5, s1, q); letra(M[0], -1.2, Y(.77), .11, .5, s1, q); letra(M[2], 1.18, Y(.455), .085, .5, s1, q); letra(M[3], -2.45, Y(.8), .1, .46, s2, q); letra(M[4], -2.45, Y(.62), .06, .4, s2, q); letra(M[5], 2.56, Y(.225), .05, .34, s2, q);
+      g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = .005; for (const L of [[[1.92, .2], [1.92, .52]], [[.62, .2], [.7, .75]], [[-.82, .6], [-.95, 1.08]], [[-1.78, .3], [-1.7, .85]], [[.02, .22], [.02, .4]], [[.02, .22], [-1, .22]]]) { g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.stroke(); const [[a, b], [c, d]] = L, n = 9; g.fillStyle = 'rgba(20,20,22,.6)'; for (let i = 0; i <= n; i++) { g.beginPath(); g.arc(X(a + (c - a) * i / n + .022), Y(b + (d - b) * i / n), .0045, 0, 7); g.fill(); } } // juntas y remaches
+      g.restore();
+    }
+    const Z = z => LY * 2 + LZ / 2 + z; g.save(); g.translate(X(1.5), Z(0)); g.rotate(-Math.PI / 2); g.fillStyle = claro(e.c2) ? '#101214' : '#fff'; g.font = `800 9px ${LETRA}`; g.scale(.01, .01); g.fillText(M[0].toUpperCase(), 0, 0, 24); g.restore();
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = .005; for (const x of [1.92, .66]) { g.beginPath(); g.moveTo(X(x), Z(-.4)); g.lineTo(X(x), Z(.4)); g.stroke(); }
+  }); t.anisotropy = 16; return t;
+}
+const RUIDO = 'float hz(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*4375.5);}float rz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hz(i),hz(i+vec2(1.,0.)),f.x),mix(hz(i+vec2(0.,1.)),hz(i+1.),f.x),f.y);}';
+/** Pintura: decoración proyectada de costado y de arriba, más la mugre que se junta abajo y detrás de las ruedas. */
+function pintura(tex) {
+  const m = matPint.clone(); m.customProgramCacheKey = () => 'pintura' + !!tex; m.onBeforeCompile = s => {
+    PASA(s); if (tex) s.uniforms.td = { value: tex };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARS}float sucio;${RUIDO}${tex ? 'uniform sampler2D td;' : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n{${tex ? `
+      vec3 nn=normalize(vNo)*(gl_FrontFacing?1.:-1.);float co=smoothstep(.42,.5,abs(nn.z)),ar=(1.-co)*smoothstep(.3,.45,nn.y);float ux=(vO.x+2.85)/${LX.toFixed(2)};
+      vec4 a=texture2D(td,vec2(ux,1.-(${LY.toFixed(2)}*(nn.z>0.?1.:2.)-vO.y)/${ALTO.toFixed(2)})),b=texture2D(td,vec2(ux,1.-(${(LY * 2 + LZ / 2).toFixed(3)}+vO.z)/${ALTO.toFixed(2)}));
+      bool cas=vO.x>-.31&&vO.x<.09&&vO.y>.655&&abs(vO.z)<.15;cas=cas||(vO.x<-1.85&&abs(vO.z)<.3)||(vO.x>2.24&&abs(vO.z)<.6);if(!cas){diffuseColor.rgb=mix(diffuseColor.rgb,a.rgb,a.a*co);diffuseColor.rgb=mix(diffuseColor.rgb,b.rgb,b.a*ar);}` : ''}
+      float q=rz(vec2(vO.x*3.,vO.y*22.+vO.z*9.))*.6+rz(vO.xy*41.+vO.z*17.)*.4;sucio=clamp(smoothstep(.42,.1,vO.y)*.55+smoothstep(.9,.0,abs(vO.x-.75))*smoothstep(.5,.2,vO.y)*.35+smoothstep(-1.7,-2.6,vO.x)*.3,0.,1.)*smoothstep(.25,.8,q)*${tex ? '.75' : '0.'};
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.048,.04),sucio*.7);}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.85,sucio);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-sucio*.8;');
+  }; return m;
+}
+const matLisa = pintura(null);
+/** Fibra de carbono: sarga de 2 x 2 con mechas de 1 cm; de lejos se funde en un tono parejo. */
+const matFibra = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, metalness: .2, clearcoat: .7, clearcoatRoughness: .12, side: THREE.DoubleSide });
+matFibra.customProgramCacheKey = () => 'fibra'; matFibra.onBeforeCompile = s => { PASA(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARS}float mecha;`).replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 n=abs(vNo);vec2 p=(n.y>n.x&&n.y>n.z?vO.xz:n.z>n.x?vO.xy:vO.zy)*95.;vec2 c=floor(p),f=fract(p);float cu=mod(c.x+c.y,4.)<2.?1.:0.,b=cu>.5?f.y:f.x,h=cu>.5?f.x:f.y,ve=1.-smoothstep(.25,.9,max(fwidth(p.x),fwidth(p.y)));
+  mecha=((cu>.5?.55:-.45)+.35*sin(h*3.1416)-.5*pow(abs(b*2.-1.),4.))*ve;diffuseColor.rgb*=1.45+1.25*mecha;}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-.16*mecha,.2,1.);'); };
+/** Inscripción del flanco: una vuelta entera, dos veces el mismo texto. */
+const tFlanco = lienzo(2048, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; for (const q of [0, 1]) { g.font = `800 60px ${LETRA}`; g.fillText('GRAN PREMIO', w * (.36 + q * .5) - w * .11, 36, 400); g.font = `700 30px ${LETRA}`; g.globalAlpha = .6; g.fillText('RODADO 18  305/720', w * (.36 + q * .5) - w * .11, 102, 320); g.globalAlpha = 1; } });
+const matGoma = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide });
+matGoma.customProgramCacheKey = () => 'goma'; matGoma.onBeforeCompile = s => { s.uniforms.tf = { value: tFlanco }; PASA(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARS}uniform sampler2D tf;float mate;${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>\n{float r=length(vO.xy)/.35,la=smoothstep(.5,.7,abs(vNo.z)),u=atan(vO.y,vO.x)/6.28318*-sign(vO.z),u2=fract(u);vec2 dx=vec2(dFdx(u),0.),dy=vec2(dFdy(u),0.);if(abs(dx.x)>.4)dx.x-=sign(dx.x);if(abs(dy.x)>.4)dy.x-=sign(dy.x);
+  float v=(r-.72)/.245;dx.y=dFdx(v);dy.y=dFdy(v);float go=step(.71,r);mate=0.;if(v>0.&&v<1.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62),textureGrad(tf,vec2(u2,v),dx,dy).a*la*.8);
+  float an=u*38.,g1=rz(vec2(an*2.,vO.z*70.)),g2=rz(vec2(an*26.,vO.z*190.));float ban=(1.-la)*go;diffuseColor.rgb*=mix(1.,.85+.3*g1+.35*(g2-.5),ban);diffuseColor.rgb+=ban*vec3(.006,.006,.005)*smoothstep(.5,.95,g1);diffuseColor.rgb*=mix(1.,.9+.2*rz(vec2(r*160.,an*.7)),la*go);
+  float di=step(r,.7);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.55+.6*rz(vec2(an*1.5,r*14.)))+vec3(.02,.014,.008),di*.8);mate=ban*(g1-.5)*.3;}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-mate,.3,1.);'); };
+const cPin = {}, cGeo = {}, cRue = {}, cNum = {}, cNom = {};
 const calco = (w, h, f) => { const t = lienzo(w, h, f); return new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
 const claro = c => new THREE.Color(c).getHSL({}).l > .55;
 const dorsal = (num, e) => calco(128, 64, g => { g.font = `800 58px ${LETRA}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; const l = claro(e.c1); g.strokeStyle = l ? '#fff' : '#000'; g.fillStyle = l ? '#111' : '#fff'; g.strokeText(num, 64, 34); g.fillText(num, 64, 34); });
@@ -138,20 +190,20 @@ const geoLuz = new THREE.BoxGeometry(.04, .1, .12), geoNum = new THREE.PlaneGeom
 
 const unir = L => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3]]) { const o = []; for (const [G, x, y] of L) for (const q of G) { const a = q.attributes[k].array; for (let i = 0; i < a.length; i += 3) k === 'position' ? o.push(a[i] + x, a[i + 1] + y, a[i + 2]) : o.push(a[i], a[i + 1], a[i + 2]); } g.setAttribute(k, new THREE.Float32BufferAttribute(o, n)); } return g; };
 /** Crea el auto. Devuelve un Group con .poner(auto, dt, lluvia) para animarlo, .goma(color) y .lejos(sí/no). */
-export function crearAuto(equipo, piloto, colorGoma, bajo = false) {
-  const g = new THREE.Group(); g.rotation.order = 'YZX'; g.userData.auto = true; const mP = bajo ? matSimple : matPint, mC = bajo ? matSimple : matCarb, C = cGeo[equipo.id] ||= { c: carroceria(equipo), t: trompa(equipo), d: flapD(equipo), a: flapT(equipo) }, chicos = [];
-  const pieza = (k, x = 0, y = 0) => { const q = new THREE.Group(); C[k].forEach((geo, i) => { const m = new THREE.Mesh(geo, i ? mC : mP); m.castShadow = m.receiveShadow = true; q.add(m); }); q.position.set(x, y, 0); g.add(q); return q; };
+export function crearAuto(equipo, piloto, colorGoma, bajo = false, propio = false) {
+  const g = new THREE.Group(); g.rotation.order = 'YZX'; g.userData.auto = true; const kP = equipo.id + propio + (equipo.marcas || ''), mP = bajo ? matSimple : cPin[kP] ||= pintura(decoracion(equipo, propio)), mC = bajo ? matSimple : matFibra, C = cGeo[equipo.id] ||= { c: carroceria(equipo), t: trompa(equipo), d: flapD(equipo), a: flapT(equipo) }, chicos = [];
+  const pieza = (k, x = 0, y = 0) => { const q = new THREE.Group(); C[k].forEach((geo, i) => { const m = new THREE.Mesh(geo, i ? mC : k === 'd' || k === 'a' ? matLisa : mP); m.castShadow = m.receiveShadow = true; q.add(m); }); q.position.set(x, y, 0); g.add(q); return q; };
   if (bajo) { const m = new THREE.Mesh(C.u ||= unir([[C.c, 0, 0], [C.t, 0, 0], [C.d, 2.55, .155], [C.a, -2.5, .855]]), matSimple); g.add(m); } // una sola pieza: menos trabajo para el celular
   else pieza('c'); const tr = bajo ? g : pieza('t'), fD = bajo ? new THREE.Group() : pieza('d', 2.55, .155), fT = bajo ? new THREE.Group() : pieza('a', -2.5, .855); if (bajo) { fT.position.set(-2.5, .855, 0); g.add(fT); }
   const s = new THREE.Mesh(geoSombra, matSombra); s.position.y = .035; g.add(s); s.material = bajo ? matSombra : (matSombra.suave ||= Object.assign(matSombra.clone(), { opacity: .55 }));
   const pon = (geo, mat, x, y, z, rx, ry, rz, e = 1, o = 'YXZ') => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz, o); m.scale.setScalar(e); g.add(m); chicos.push(m); return m; };
   const mn = cNum[piloto.num + equipo.id] ||= dorsal(piloto.num, equipo), nm = cNom[equipo.id] ||= [letrero(equipo.nombre, equipo.c1), letrero(equipo.nombre, equipo.c1, equipo.c1)];
-  pon(geoNum, mn, 1.98, .505, 0, -Math.PI / 2 + .16, -Math.PI / 2, 0, .8); for (const q of [1, -1]) { pon(geoNum, mn, -1.85, .84, q * .03, 0, q > 0 ? 0 : Math.PI, 0, .8); pon(geoNom, nm[0], -.28, .475, q * .815, q * -.12, q > 0 ? .05 : Math.PI - .05, 0, .95); }
+  pon(geoNum, mn, 1.98, .505, 0, -Math.PI / 2 + .16, -Math.PI / 2, 0, .8); for (const q of [1, -1]) { pon(geoNum, mn, -1.85, .84, q * .03, 0, q > 0 ? 0 : Math.PI, 0, .8); if (bajo) pon(geoNom, nm[0], -.28, .475, q * .815, q * -.12, q > 0 ? .05 : Math.PI - .05, 0, .95); }
   { const m = pon(geoNom, nm[1], -.19, .062, 0, 0, -Math.PI / 2, 0, .95); m.scale.y = .66; g.remove(m); fT.add(m); }
   const luz = new THREE.Mesh(geoLuz, luzT); luz.position.set(-2.52, .31, 0); g.add(luz);
   const R = [], mD = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (const [x, z, w, r] of [[1.6, .82, .3, .345], [1.6, -.82, .3, .345], [-1.75, .79, .38, .355], [-1.75, -.79, .38, .355]]) {
-    const p = new THREE.Group(), m = new THREE.Mesh(undefined, matRueda); m.castShadow = true; m.userData = { w, r }; p.position.set(x, r, z); p.add(m); g.add(p); R.push(p); if (!bajo && x > 0) for (const q of [1, -1]) { const d = new THREE.Mesh(geoDisco, mD); d.position.z = q * w * .46; p.add(d); chicos.push(d); }
+    const p = new THREE.Group(), m = new THREE.Mesh(undefined, bajo ? matRueda : matGoma); m.castShadow = true; m.userData = { w, r }; p.position.set(x, r, z); p.add(m); g.add(p); R.push(p); if (!bajo && x > 0) for (const q of [1, -1]) { const d = new THREE.Mesh(geoDisco, mD); d.position.z = q * w * .46; p.add(d); chicos.push(d); }
   }
   let gAct = null, rot = 0, calor = 0, t = 0;
   g.goma = c => { if (c === gAct) return; gAct = c; for (const p of R) { const m = p.children[0], { w, r } = m.userData; m.geometry = cRue[c + w] ||= rueda(w, r, c); } };

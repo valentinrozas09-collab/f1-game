@@ -247,6 +247,8 @@ function ofertas(G) {
     }
   }
 }
+/** Patrocinadores vigentes, del más importante al menor: van pintados en el auto. */
+export const marcasAuto = G => ['titular', 'principal', 'tecnico'].flatMap(t => activos(G, t).map(s => s.marca));
 export const lugarPatro = (G, o) => o.desde <= G.anio ? CUPOS[o.tipo].c - activos(G, o.tipo).length : CUPOS[o.tipo].c - G.patro.filter(s => s.tipo === o.tipo && (s.desde > G.anio || s.hasta > G.anio)).length;
 export function aceptarPatro(G, id) { const o = G.ofertas.find(x => x.id === id); if (!o) return { ok: false, msg: 'La oferta ya no está.' }; if (lugarPatro(G, o) <= 0) return { ok: false, msg: 'No hay lugar para ese tipo de patrocinador.' }; o.hasta = o.desde + o.anios - 1; G.patro.push(o); anotar(G, 'patro'); G.ofertas = G.ofertas.filter(x => x !== o); noticia(G, `${o.marca} firma como patrocinador ${CUPOS[o.tipo].n.toLowerCase()} hasta ${o.hasta}.`); return { ok: true, msg: `Contrato firmado con ${o.marca}.` }; }
 /** Qué puede pasar al negociar: { mejora, igual, retira }. La oferta se cae solo algunas veces. */

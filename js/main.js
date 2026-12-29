@@ -44,8 +44,8 @@ const piso = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64).rotateX(-Math.PI /
 let autoExh = null, claveExh = '';
 const lum = c => new THREE.Color(c).getHSL({}).l, idMia = m => `mia-${m.c1}${m.c2}${m.c3}-${m.nombre}`, miEquipo = () => ({ ...cfg.mia, id: idMia(cfg.mia), color: [cfg.mia.c1, cfg.mia.c2].find(c => lum(c) < .5) || '#3a4148' });
 function exhibir() {
-  let e = EQUIPOS[cfg.eq], p = e.pilotos[cfg.pi]; if (estado === 'oficina' && G) { e = G.equipos[G.mi]; p = G.pilotos[e.pilotos[0]]; } else if (cfg.modo === 'gestion') { e = cfg.gEq < 0 ? miEquipo() : EQUIPOS[cfg.gEq]; p = e.pilotos?.[0] || { num: 26, a: '' }; }
-  const k = e.id + p.num; document.documentElement.style.setProperty('--eq', e.color); exh.background = new THREE.Color(e.color);
+  let e = EQUIPOS[cfg.eq], p = e.pilotos[cfg.pi]; if (estado === 'oficina' && G) { e = { ...G.equipos[G.mi], marcas: ges.marcasAuto(G) }; p = G.pilotos[e.pilotos[0]]; } else if (cfg.modo === 'gestion') { e = cfg.gEq < 0 ? miEquipo() : EQUIPOS[cfg.gEq]; p = e.pilotos?.[0] || { num: 26, a: '' }; }
+  const k = e.id + p.num + (e.marcas || ''); document.documentElement.style.setProperty('--eq', e.color); exh.background = new THREE.Color(e.color);
   if (k === claveExh) return; claveExh = k; if (autoExh) exh.remove(autoExh); autoExh = crearAuto(e, p, GOMAS.blando.color); exh.add(autoExh);
 }
 
@@ -143,7 +143,7 @@ const yo = () => ses.muro ? ses.foco : ses.autos.find(a => a.jugador);
 const ayudas = () => ({ freno: cfg.freno, direccion: cfg.direccion, acelerador: cfg.acelerador, traccion: cfg.traccion });
 function armarMundo() {
   nivel = elegirNivel(); ses.mundo = crearMundo(ses.P, ses.mapa, ren, { lluvia: ses.clima === 'lluvia', bajo: !nivel, trazada: cfg.linea }); ses.mundo.escena.userData.garajes(ses.equipos || EQUIPOS);
-  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
+  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel, a.jugador || a.mio); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
 }
 function nuevosAutos() { // autos limpios que conservan su modelo 3D
   const v = ses.autos, m3 = new Map(); ses.autos = v.map(a => { const b = new Auto(a.equipo, a.piloto, a.ei); b.jugador = a.jugador; b.mio = a.mio; m3.set(b, ses.m3.get(a)); return b; }); ses.m3 = m3;
@@ -197,7 +197,7 @@ function borrarGestion() { G = null; try { localStorage.removeItem('gp26-gestion
 function abrirOficina() { cerrar(); estado = 'oficina'; son.silencio(); hud.hidden = true; menu.hidden = true; capa.hidden = true; ofi.hidden = false; exhibir(); oficina.pintar(true); }
 async function granPremio() {
   const c = ges.circuito(G); hoja(c.gp, 'Clasificación en curso…', [], c.lugar); await esperar(); let mapa = null; try { const q = await fetch(`mapas/${c.id}.json`); if (q.ok) mapa = await q.json(); } catch { }
-  const P = crearPista(c, mapa), E = ges.equiposSim(G, c.id), clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco'; ses = { gest: true, maneja: -1, get muro() { return this.maneja < 0; }, P, mapa, c, clima, vueltas: G.vueltas, dif: 'dificil', equipos: E, vel: 1, cam: 'tv' }; autosG(); ses.tq = new Map(); ses.aguaQ = clima === 'lluvia' ? .85 : 0;
+  const P = crearPista(c, mapa), E = ges.equiposSim(G, c.id).map((e, i) => i === G.mi ? { ...e, marcas: ges.marcasAuto(G) } : e), clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco'; ses = { gest: true, maneja: -1, get muro() { return this.maneja < 0; }, P, mapa, c, clima, vueltas: G.vueltas, dif: 'dificil', equipos: E, vel: 1, cam: 'tv' }; autosG(); ses.tq = new Map(); ses.aguaQ = clima === 'lluvia' ? .85 : 0;
   for (const [i, a] of ses.autos.entries()) { ses.tq.set(a.piloto.num, vueltaSola(P, a.equipo, a.piloto, { dificultad: ses.dif }, ses.aguaQ)); if (i % 6 === 5) await esperar(); }
   const moj = clima === 'lluvia', v = G.vueltas; ses.est = [0, 1].map(j => ({ goma: moj ? 'lluvia' : 'medio', sig: moj ? 'inter' : 'duro', plan: moj ? 0 : Math.round(v * (j ? .55 : .45)) })); estrategia();
 }

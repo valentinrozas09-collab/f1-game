@@ -33,7 +33,7 @@ Cada temporada tiene 24 fechas, una por circuito. El jugador decide:
 
 - **Auto:** proyectos de aerodinámica, chasis, unidad de potencia y fiabilidad, para este año o para el próximo, con aviso si no terminan antes del cierre. Más ingenieros terminan antes y mejor, con rendimiento decreciente. Cada cuatro o cinco años cambia el reglamento.
 - **Fábrica:** seis instalaciones, dotación y cinco jefaturas.
-- **Pilotos y patrocinadores:** ofertas, renovaciones, indemnizaciones y bonos por objetivos.
+- **Pilotos y patrocinadores:** ofertas, renovaciones, indemnizaciones y bonos por objetivos. En calidad alta, las marcas que firmás van pintadas en tu auto.
 - **Finanzas:** estado de resultados, flujo de fondos, balance, presupuesto contra real, préstamos y bienes de uso con amortización lineal. Hay un tope presupuestario con sanciones.
 - **Directorio:** fija objetivos. La gestión termina por despido (confianza menor a 25 al cierre del año) o por quiebra (tres fechas seguidas en descubierto).
 - **Muro de boxes:** ritmo, gomas y paradas de los dos autos en vivo, con velocidad hasta 16×, o salto directo al resultado.
@@ -64,7 +64,7 @@ El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transfe
 - `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
 - `js/gestion.js`: modelo del modo carrera (economía, desarrollo, mercado y temporadas), sin pantalla. `js/oficina.js`: sus pantallas. `js/muro.js`: órdenes durante la carrera. `js/partida.js`: copia de la partida.
-- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `texturas/`: fotos de materiales, que se bajan solo en calidad alta; `tools/texturas.py` las prepara. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
+- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `texturas/`: fotos de materiales, que se bajan solo en calidad alta; `tools/texturas.py` las prepara. La decoración de los autos (fibra de carbono, pintura, gomas, marcas ficticias), las hojas de los árboles y el interior de los boxes se dibujan por código, también solo en calidad alta. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
 - `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
 - `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.
 
