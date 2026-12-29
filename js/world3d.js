@@ -55,6 +55,9 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   clima(lluvia ? 1 : 0);
   { // reflejos: el cielo visto desde la pista, más el piso y, de noche, carteles y columnas
     const e = new THREE.Scene(), c = crearCielo({ arriba: uC.a.value.clone(), horizonte: uC.b.value.clone(), sol: dirSol, noche, nubes: uC.nub.value, bajo: true }), pi = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: noche ? '#24222a' : urb ? '#77736c' : '#5f7350' })); pi.position.y = -3; e.add(c, pi);
+    if (!bajo) { // franja de árboles o edificios en el horizonte y asfalto debajo: dan contraste al barniz de los autos
+      const g = new THREE.CylinderGeometry(120, 120, 1, 72, 1, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) < 0 ? -4 : (urb ? 6 + 13 * ((i % 73 * 7 >> 2) % 5 / 4) : 7 + 3 * Math.sin(i % 72 * 1.7) + 2 * Math.sin(i % 72 * .6))); e.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: noche ? '#0c0c12' : urb ? '#6d675f' : '#2f4020', side: 2 })));
+      const as = new THREE.Mesh(new THREE.CircleGeometry(16, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: noche ? '#1b1b20' : '#47484d' })); as.position.y = -2.9; e.add(as); }
     if (noche) for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, m = new THREE.Mesh(new THREE.BoxGeometry(i % 2 ? 22 : 9, i % 2 ? 16 : 3, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(['#ff4fb0', '#ffd890', '#58b8ff', '#ffffff'][i % 4]).multiplyScalar(i % 2 ? 2.5 : 9) })); m.position.set(Math.cos(a) * 90, i % 2 ? 14 : 30, Math.sin(a) * 90); m.lookAt(0, 5, 0); e.add(m); }
     const pm = new THREE.PMREMGenerator(ren), r = pm.fromScene(e, 0, 1, 5000); E.environment = r.texture; E.environmentIntensity = noche ? .8 : .55; basura.push(r); pm.dispose(); e.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   }

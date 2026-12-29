@@ -46,7 +46,7 @@ const lum = c => new THREE.Color(c).getHSL({}).l, idMia = m => `mia-${m.c1}${m.c
 function exhibir() {
   let e = EQUIPOS[cfg.eq], p = e.pilotos[cfg.pi]; if (estado === 'oficina' && G) { e = { ...G.equipos[G.mi], marcas: ges.marcasAuto(G) }; p = G.pilotos[e.pilotos[0]]; } else if (cfg.modo === 'gestion') { e = cfg.gEq < 0 ? miEquipo() : EQUIPOS[cfg.gEq]; p = e.pilotos?.[0] || { num: 26, a: '' }; }
   const k = e.id + p.num + (e.marcas || ''); document.documentElement.style.setProperty('--eq', e.color); exh.background = new THREE.Color(e.color);
-  if (k === claveExh) return; claveExh = k; if (autoExh) exh.remove(autoExh); autoExh = crearAuto(e, p, GOMAS.blando.color); exh.add(autoExh);
+  if (k === claveExh) return; claveExh = k; if (autoExh) exh.remove(autoExh); autoExh = crearAuto(e, p, GOMAS.blando.color, false, false, elegirNivel() < 2); exh.add(autoExh);
 }
 
 // ---------- Menú ----------
@@ -143,7 +143,7 @@ const yo = () => ses.muro ? ses.foco : ses.autos.find(a => a.jugador);
 const ayudas = () => ({ freno: cfg.freno, direccion: cfg.direccion, acelerador: cfg.acelerador, traccion: cfg.traccion });
 function armarMundo() {
   nivel = elegirNivel(); ses.mundo = crearMundo(ses.P, ses.mapa, ren, { lluvia: ses.clima === 'lluvia', bajo: !nivel, trazada: cfg.linea }); ses.mundo.escena.userData.garajes(ses.equipos || EQUIPOS);
-  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel, a.jugador || a.mio); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
+  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel, a.jugador || a.mio, nivel < 2); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
 }
 function nuevosAutos() { // autos limpios que conservan su modelo 3D
   const v = ses.autos, m3 = new Map(); ses.autos = v.map(a => { const b = new Auto(a.equipo, a.piloto, a.ei); b.jugador = a.jugador; b.mio = a.mio; m3.set(b, ses.m3.get(a)); return b; }); ses.m3 = m3;
