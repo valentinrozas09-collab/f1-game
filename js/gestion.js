@@ -107,7 +107,7 @@ const rinde = x => lim(.35 + (115 - x) / 90, .25, 1.1); // cuanto más arriba se
 const comp = (e, w = .6) => e.x.aero * w + e.x.chasis * (1 - w);
 export const fuerzaAuto = e => e.x.aero * .4 + e.x.chasis * .27 + e.x.motor * .33;
 /** Forma del fin de semana (-0,5 a 0,5): cambia por fecha y por auto, pero no gasta azar de la partida. */
-const AJ = { car: 13, afi: .013, tope: .038, fin: .034, pil: .016 }; // carácter del auto, peso y tope del circuito, puesta a punto y forma del piloto
+const AJ = { car: 13, afi: .008, tope: .024, fin: .034, pil: .016 }; // carácter del auto, peso y tope del circuito, puesta a punto y forma del piloto
 const forma = (G, k, f = G.fecha) => { let h = (G.sf * 13 + G.anio * 733 + f * 97 + k * 31 + 11) * 2654435761 % 4294967296; h ^= h >>> 13; h = Math.imul(h, 1540483477) >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296 - .5; };
 /** Carácter del auto en la temporada: dónde rinde más y dónde menos. Suma cero, así que no lo hace mejor ni peor en el año. */
 export function caracter(G, i) { const v = RUBRO.map((_, k) => forma(G, 900 + i * 7 + k, 99)), m = (v[0] + v[1] + v[2]) / 3, t = Math.max(.01, ...v.map(x => Math.abs(x - m))); return v.map(x => (x - m) / t * AJ.car); }
@@ -119,7 +119,7 @@ export function afinidad(G, i, cir) {
 /** Dónde rinde mejor y peor el auto propio, contando lo desarrollado: índices de TIPOS. */
 export function perfil(G) { const c = caracter(G, G.mi), n = G.equipos.length, v = RUBRO.map((a, k) => c[k] + (G.equipos[G.mi].x[a] - G.equipos.reduce((t, e) => t + e.x[a], 0) / n) * .5); return { mejor: v.indexOf(Math.max(...v)), peor: v.indexOf(Math.min(...v)) }; }
 /** 1 a favor, 0 neutral, -1 en contra. */
-export const conviene = (G, i, cir) => { const a = afinidad(G, i, cir); return a > .01 ? 1 : a < -.01 ? -1 : 0; };
+export const conviene = (G, i, cir) => { const a = afinidad(G, i, cir); return a > .0062 ? 1 : a < -.0062 ? -1 : 0; };
 /** Puesta a punto del fin de semana: cambia poco, y alguna vez un poco más, para bien o para mal. */
 export const finde = (G, i) => (forma(G, i) + forma(G, i + 300)) * AJ.fin * (forma(G, i + 600) > .32 ? 1.3 : 1);
 /** Equipos en el formato que usa la simulación. El mejor de cada rubro vale 1 y el resto se mide contra él. */

@@ -94,5 +94,5 @@ console.log('Guía OK');
     for (const i of [0, 5, 10]) { const c = g.caracter(G, i), A = Object.keys(g.PIDE).map(q => g.afinidad(G, i, q)); cerca(c[0] + c[1] + c[2], 0, 'carácter'); assert(Math.abs(A.reduce((a, b) => a + b)) / 24 < .004, 'un auto no gana en promedio'); assert(Math.max(...A) > .01 && Math.min(...A) < -.01); }
     while (G.fase !== 'cierre' && !G.fin) g.cerrarFecha(G, carreraRapida(G)); const T = g.tablaE(G); g4 += T.slice(0, 4).reduce((s, x) => s + x.pts, 0); tot += T.reduce((s, x) => s + x.pts, 0); L.push(suman(G));
   }
-  const V = JSON.parse(readFileSync(new URL('./partida-v1.json', import.meta.url))); assert(Number.isFinite(g.migrar(V).sf)); assert(g4 / tot < .88, g4 / tot); console.log(`Paridad (modelo rápido): cuatro primeros ${Math.round(g4 / tot * 100)} %, equipos con puntos ${L.join(' ')}`);
+  const V = JSON.parse(readFileSync(new URL('./partida-v1.json', import.meta.url))); assert(Number.isFinite(g.migrar(V).sf)); assert(g4 / tot < .9, g4 / tot); /* 87 a 89 % es lo aceptado a cambio de menos saltos entre fechas */ console.log(`Paridad (modelo rápido): cuatro primeros ${Math.round(g4 / tot * 100)} %, equipos con puntos ${L.join(' ')}`);
 }

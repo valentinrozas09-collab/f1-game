@@ -41,7 +41,7 @@ Cada temporada tiene 24 fechas, una por circuito. El jugador decide:
 
 - **Manejar:** el auto elegido lo conduce el usuario (también la clasificación, si quiere) y el compañero corre en automático. El nivel de los rivales va de 0 a 100 y se ajusta después de cada carrera manejada, comparando el puesto obtenido con el que le corresponde al auto.
 - **Circuitos a favor y en contra:** cada circuito pide curvas rápidas, curvas lentas o rectas, y cada auto tiene un carácter que cambia por temporada y se compensa en el año. Lo desarrollado en cada área también cuenta. Se ve en Auto, en el calendario y antes de cada carrera.
-- **Fines de semana cambiantes:** la puesta a punto varía por equipo y por fecha, los rivales a veces se despistan (más con lluvia) y hay más roturas. En temporadas simuladas, los cuatro primeros suman entre el 82 y el 85 % de los puntos.
+- **Fines de semana cambiantes:** la puesta a punto varía por equipo y por fecha, los rivales a veces se despistan (más con lluvia) y hay más roturas. En temporadas simuladas, los cuatro primeros suman entre el 87 y el 89 % de los puntos.
 - **Primeros pasos:** en la primera temporada, una lista corta de tareas en Resumen. Se puede cerrar.
 
 La partida se guarda en el navegador después de cada decisión. Desde **Copia de la partida** se descarga en un archivo o se copia como código, y se carga en otro dispositivo. Al cargar se controla que esté completa y que el balance cierre; la partida que estaba en curso queda guardada como anterior.
