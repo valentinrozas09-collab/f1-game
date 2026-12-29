@@ -20,7 +20,8 @@ MAT = [('asfalto', 'asphalt_pit_lane', 1024, .5, .06),
        ('seco', 'withered_grass', 512, .5, .08),
        ('baldosas', 'concrete_pavement_02', 512, .6, .3),
        ('chapa', 'box_profile_metal_sheet', 512, .1, .3),
-       ('piedra', 'white_sandstone_blocks_02', 512, .6, .3)]
+       ('piedra', 'white_sandstone_blocks_02', 512, .6, .3),
+       ('ladrillo', 'brick_wall_006', 512, .8, .3)]
 MEDIO = .25   # valor lineal que en el sombreador equivale a "sin cambio"
 RELIEVE = {'asfalto'}
 tmp, sale = sys.argv[1], os.path.join(os.path.dirname(__file__), '..', 'texturas')

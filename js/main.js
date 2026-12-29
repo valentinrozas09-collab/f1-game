@@ -11,6 +11,7 @@ import * as ges from './gestion.js';
 import { crearOficina } from './oficina.js';
 import { crearMuro, CAMARAS } from './muro.js';
 import { crearCopia } from './partida.js';
+import { traerRamas, traerVentanas } from './texturas.js';
 
 const $ = s => document.querySelector(s), menu = $('#menu'), hud = $('#hud'), capa = $('#capa'), ofi = $('#oficina'), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mod = (a, n) => ((a % n) + n) % n, ang = a => Math.atan2(Math.sin(a), Math.cos(a)), lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -123,7 +124,7 @@ function controles(volver) {
 }
 
 // ---------- Fin de semana: clasificación -> carrera -> resultados ----------
-const esperar = () => new Promise(r => setTimeout(r, 40));
+const esperar = () => Promise.all([new Promise(r => setTimeout(r, 40)), elegirNivel() && Promise.all([traerRamas(), traerVentanas()])]); // las fotos de árboles y ventanas hacen falta antes de armar el circuito
 async function evento() {
   const ch = cfg.modo === 'campeonato', o = ch ? camp : cfg, c = circ(ch ? camp.cal[camp.ronda] : cfg.cir);
   if (ch) { cfg.eq = camp.eq; cfg.pi = camp.pi; exhibir(); }

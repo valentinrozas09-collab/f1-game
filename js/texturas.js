@@ -14,6 +14,36 @@ export function foto(n) {
   u.lista = fetch(`texturas/${n}.jpg`).then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(b => createImageBitmap(b)).then(i => { const v = u.value; u.value = arma(i); v.dispose(); }).catch(() => { delete FOTOS[n]; });
   return u;
 }
+/** Fotos de ramas, cortezas y palmas en una sola imagen de 4 x 4. Hay que esperarla antes de armar el circuito; si no baja, los árboles se dibujan como antes. */
+let ramas = null; export const RAMAS = { textura: null };
+export const traerRamas = () => ramas ||= Promise.race([new Promise(r => setTimeout(r, 9000)), fetch('texturas/arboles.webp').then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(i => { const t = RAMAS.textura = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = false; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; })]).catch(() => { ramas = null; });
+/** Ventanas y paños de vidrio fotografiados, de día y con la luz prendida (1024 x 2560). Si no baja, las fachadas se dibujan como antes. */
+let ventanas = null, VEN = null;
+export const traerVentanas = () => ventanas ||= Promise.race([new Promise(r => setTimeout(r, 9000)), fetch('texturas/fachadas.webp').then(r => { if (!r.ok) throw r.status; return r.blob(); }).then(b => createImageBitmap(b)).then(i => { VEN = i; })]).catch(() => { ventanas = null; });
+// filas de ventanas: [y, ancho, cuántas]; paños de vidrio de 8 pisos: [x, y] y su versión nocturna
+const FILAS = [[0, 128, 8], [256, 128, 8], [512, 64, 16], [768, 128, 8]], PANOS = [[0, 1024], [512, 1024], [0, 1536], [512, 1536]], DENOCHE = [[512, 2048], [512, 2048], [512, 2048], [0, 2048]];
+/** Fachada con fotos. est: { v: fila de ventanas, p: paño de vidrio, postigo, balcon, muro: color del muro }. */
+function fachadaFoto(tipo, luz, noche, est) {
+  if (tipo === 2) { const t = lienzo(1024, 1024, (g, w) => { g.drawImage(VEN, ...(luz ? DENOCHE : PANOS)[est.p], 512, 512, 0, 0, w, w); if (!luz) { g.globalCompositeOperation = 'soft-light'; const d = g.createLinearGradient(0, 0, w, 0); d.addColorStop(0, 'rgba(255,255,255,.3)'); d.addColorStop(.5, 'rgba(0,0,0,.12)'); d.addColorStop(1, 'rgba(255,255,255,.3)'); g.fillStyle = d; g.fillRect(0, 0, w, w); if (noche) { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#6a6e80'; g.fillRect(0, 0, w, w); } } }); t.repeat.set(.5, .5); return t; }
+  const [y0, an, nu] = FILAS[est.v], alta = est.v === 2;
+  return lienzo(1024, 1024, (g, w) => {
+    let s = 11 + tipo * 7 + est.v; const az = () => (s = (s * 16807) % 2147483647) / 2147483647, col = est.muro || (tipo ? '#f1ede4' : '#efe9df'); g.fillStyle = luz ? '#000' : col; g.fillRect(0, 0, w, w);
+    if (!luz) for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${az() < .5 ? '0,0,0' : '255,255,255'},.025)`; g.fillRect(az() * w, az() * w, 20 + az() * 90, 10 + az() * 40); }
+    if (!luz) for (let j = 0; j < 4; j++) { const y = j * 256; if (est.balcon) continue; g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(0, y + 2, w, 7); g.fillStyle = 'rgba(0,0,0,.26)'; g.fillRect(0, y + 9, w, 4); } // moldura de cada piso
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const X = i * 256, Y = j * 256, q = az(), k = az() * nu | 0, on = az() < .4, esp = az() * 3 | 0, [a, b, c, d] = alta ? [84, 52, 88, 172] : tipo ? [44, 46, 168, 164] : [70, 62, 116, 128]; if (!tipo && !est.balcon && q < .12) { if (!luz && q < .07) { g.fillStyle = '#b4b7b8'; g.fillRect(X + 100, Y + 120, 52, 36); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(X + 120, Y + 138, 13, 0, 7); g.fill(); g.fillStyle = 'rgba(60,45,30,.2)'; g.fillRect(X + 104, Y + 156, 44, 40); } continue; }
+      if (luz) { if (on) { g.globalAlpha = .6 + q * .4; g.drawImage(VEN, k * an, y0 + 128, an, 128, X + a, Y + b, c, d); g.globalAlpha = 1; } continue; }
+      if (est.postigo) { const p = ['#5f7560', '#7b5d47', '#66798a', '#8b8578'][est.postigo % 4], l = alta ? 40 : 34; for (const z of [X + a - l - 5, X + a + c + 5]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(z + 3, Y + b + 3, l, d + 3); g.fillStyle = p; g.fillRect(z, Y + b - 2, l, d + 4); g.fillStyle = 'rgba(0,0,0,.3)'; for (let n = 6; n < d; n += 7) g.fillRect(z + 5, Y + b + n, l - 10, 2.4); } }
+      g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(X + a - 9, Y + b - 7, c + 20, d + 14); g.fillStyle = est.v === 3 ? '#4c5358' : '#e9e6de'; g.fillRect(X + a - 9, Y + b - 9, c + 18, d + 14); // hueco y marco
+      g.drawImage(VEN, k * an, y0, an, 128, X + a, Y + b, c, d); if (noche) { g.fillStyle = 'rgba(8,10,20,.7)'; g.fillRect(X + a, Y + b, c, d); }
+      let D = g.createLinearGradient(X + a, Y + b, X + a + c * .7, Y + b + d); D.addColorStop(0, 'rgba(178,205,230,.34)'); D.addColorStop(.45 + q * .2, 'rgba(150,178,205,.12)'); D.addColorStop(.5 + q * .2, 'rgba(0,0,0,0)'); if (!noche) { g.fillStyle = D; g.fillRect(X + a, Y + b, c, d); } // cielo reflejado
+      g.fillStyle = 'rgba(0,0,0,.42)'; g.fillRect(X + a, Y + b, c, 9); g.fillRect(X + a, Y + b, 5, d); // sombra del hueco
+      if (!est.balcon) { g.fillStyle = '#d9d4c8'; g.fillRect(X + a - 14, Y + b + d + 4, c + 28, 10); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + a - 14, Y + b + d + 14, c + 28, 6); D = g.createLinearGradient(0, Y + b + d + 18, 0, Y + 256); D.addColorStop(0, 'rgba(60,50,38,.2)'); D.addColorStop(1, 'rgba(60,50,38,0)'); g.fillStyle = D; for (const z of [X + a - 10, X + a + c - 4]) g.fillRect(z, Y + b + d + 18, 8 + q * 8, 50); }
+      if (est.balcon && !esp) { g.fillStyle = '#4c6b39'; for (let l = 0; l < 7; l++) { g.beginPath(); g.arc(X + 40 + l * 11, Y + 200 + l % 2 * 5, 10, 0, 7); g.fill(); } }
+    }
+    if (est.balcon && !luz) for (let j = 0; j < 4; j++) { const y = j * 256; g.fillStyle = 'rgba(0,0,0,.34)'; g.fillRect(0, y + 232, w, 24); g.fillStyle = '#e4e0d6'; g.fillRect(0, y + 212, w, 20); if (est.balcon === 2) { g.fillStyle = 'rgba(150,178,196,.42)'; g.fillRect(0, y + 156, w, 56); g.fillStyle = 'rgba(235,240,244,.7)'; for (let x = 0; x < w; x += 128) g.fillRect(x, y + 154, 4, 58); } else { g.fillStyle = 'rgba(44,50,56,.75)'; for (let x = 0; x < w; x += 13) g.fillRect(x, y + 156, 3.4, 56); } g.fillStyle = 'rgba(60,66,72,.9)'; g.fillRect(0, y + 152, w, 5); }
+  });
+}
 /** Sombreador: la foto en dos tamaños mezclados por manchas, para que no se note la repetición. Devuelve 1 donde no cambia nada. */
 export const GLSL_FOTO = 'vec3 fo(sampler2D t,vec2 p,float m){return 4.*mix(texture2D(t,p).rgb,texture2D(t,mat2(.8,.6,-.6,.8)*p*.71+.37).rgb,smoothstep(.38,.62,m));}';
 /** Ruido repetible en tres escalas: R grano fino, G manchas medianas, B manchas grandes. */
@@ -23,8 +53,9 @@ export function ruido(n = 256) {
   for (let i = 0; i < n * n; i++) { D[i * 4] = (a[i] * .65 + b[i] * .35) * 255; D[i * 4 + 1] = (b[i] * .3 + c[i] * .7) * 255; D[i * 4 + 2] = (d[i] * .65 + e[i] * .35) * 255; D[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(D, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-/** Fachadas de 12 x 12,8 m. tipo: 0 casa, 1 departamentos con balcón, 2 torre vidriada, 3 galpón. luz: solo las ventanas prendidas. */
-export function fachada(tipo, luz, noche, fino = false) {
+/** Fachadas de 12 x 12,8 m. est: estilo de la ciudad, con fotos (solo calidad alta). tipo: 0 casa, 1 departamentos con balcón, 2 torre vidriada, 3 galpón. luz: solo las ventanas prendidas. */
+export function fachada(tipo, luz, noche, fino = false, est = null) {
+  if (fino && est && VEN && tipo < 3) return fachadaFoto(tipo, luz, noche, est);
   const LIBRE = {}; let s = 7 + tipo; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
   return lienzo(fino ? 1024 : 256, fino ? 1024 : 256, (g, w, h) => {
     if (fino) { g.scale(4, 4); w = h = 256; }
