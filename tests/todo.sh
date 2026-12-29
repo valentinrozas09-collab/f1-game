@@ -1,9 +1,9 @@
 #!/bin/sh
-# Corre en paralelo los cinco circuitos, la gestión y las órdenes del muro.
+# Corre todas las pruebas, de a cuatro a la vez: gestión, copia de la partida, muro, manejo y los 24 circuitos.
 cd "$(dirname "$0")" || exit 1
-f=0; p=""
-for c in suzuka monaco monza interlagos vegas; do node sim.test.mjs $c & p="$p $!"; done
-node gestion.test.mjs & p="$p $!"
-for c in monaco interlagos; do node muro.test.mjs $c & p="$p $!"; done
-for i in $p; do wait $i || f=1; done
-exit $f
+{
+  echo gestion.test.mjs; echo partida.test.mjs
+  for c in monaco interlagos; do echo "muro.test.mjs $c"; done
+  for c in interlagos suzuka; do echo "manejo.test.mjs $c"; done
+  for c in $(node -e "import('../js/data.js').then(d => console.log(d.CIRCUITOS.map(c => c.id).join(' ')))"); do echo "sim.test.mjs $c"; done
+} | xargs -P "${EN_PARALELO:-4}" -I{} sh -c 'o=$(node $1 2>&1) && { echo "$o" | tail -n 1 | sed "s|^|$1: |"; } || { echo "FALLA $1"; echo "$o"; exit 1; }' _ {}

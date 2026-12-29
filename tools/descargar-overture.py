@@ -1,14 +1,15 @@
 """Baja de Overture Maps (S3 público) solo lo que rodea a cada circuito y lo guarda en la carpeta actual.
 Uso: python descargar-overture.py building building_part land_use land water infrastructure segment
-Necesita: requests, pyarrow, node."""
+SOLO=circuito1,circuito2 limita la descarga. Necesita: requests, pyarrow, node."""
 import os
 RAIZ=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import requests,re,io,json,struct,sys,time
 from concurrent.futures import ThreadPoolExecutor
 import pyarrow.parquet as pq, pyarrow as pa
 B="https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/";R="release/2026-12-16.0/"
-O={'suzuka':(136.540283,34.843344),'monaco':(7.427191,43.739404),'monza':(9.281223,45.618975),'interlagos':(-46.699905,-23.703744),'vegas':(-115.161202,36.109904)}
 import subprocess
+O=json.loads(subprocess.check_output(['node','-e',f"import('{RAIZ}/js/circuits-data.js').then(m=>console.log(JSON.stringify(m.ORIGEN)))"]));SOLO=[x for x in os.environ.get('SOLO','').split(',') if x]
+if SOLO:O={k:O[k] for k in SOLO}
 ext=json.loads(subprocess.check_output(['node','-e',f"import('{RAIZ}/js/circuits-data.js').then(m=>{{const o={{}};for(const k in m.TRAZADOS){{const p=m.TRAZADOS[k];o[k]=[Math.min(...p.map(q=>q[0])),Math.min(...p.map(q=>q[1])),Math.max(...p.map(q=>q[0])),Math.max(...p.map(q=>q[1]))]}}console.log(JSON.stringify(o))}})"]))
 import math
 M=450;BB={}

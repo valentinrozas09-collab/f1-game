@@ -3,7 +3,10 @@
 // Contabilidad por lo devengado, con partida doble: cada movimiento pasa por ingreso(), egreso(), mover() o invertir().
 import { EQUIPOS, CIRCUITOS, PUNTOS } from './data.js';
 
-export const FECHAS = 15, TOPE = 215, IMPUESTO = .2, VERSION = 1;
+export const FECHAS = 24, TOPE = 215, IMPUESTO = .2, VERSION = 2;
+/** Fechas de la temporada en curso: G.nf. Las partidas viejas terminan la suya de 15 y después pasan a 24. */
+/** Los valores por carrera están pensados para 15 fechas: así el año cuesta y rinde lo mismo con cualquier calendario. */
+const esc = G => 15 / G.nf; export const plazo = (G, n) => Math.round(n / esc(G));
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), r2 = x => Math.round(x * 100) / 100, suma = o => Object.values(o).reduce((s, x) => s + x, 0);
 /** Azar propio de la partida: se guarda con ella, así recargar no cambia lo que va a pasar. */
 export const az = G => { G.sem = (G.sem * 48271) % 2147483647; return G.sem / 2147483647; };
@@ -11,9 +14,9 @@ const elegir = (G, L) => L[az(G) * L.length | 0];
 
 // ---------- Tablas ----------
 export const AREAS = {
-  aero: { n: 'Aerodinámica', d: 'Agarre en curvas rápidas. Pesa más en Suzuka e Interlagos.', inst: 'tunel', jefe: 'aero' },
-  chasis: { n: 'Chasis', d: 'Agarre en curvas lentas y cuidado de las gomas. Clave en Mónaco.', inst: 'simu', jefe: 'tecnico' },
-  motor: { n: 'Unidad de potencia', d: 'Aceleración y velocidad en recta. Clave en Monza y Las Vegas.', inst: 'banco', jefe: 'tecnico' },
+  aero: { n: 'Aerodinámica', d: 'Agarre en curvas rápidas. Pesa más en Silverstone, Suzuka, Barcelona y Lusail.', inst: 'tunel', jefe: 'aero' },
+  chasis: { n: 'Chasis', d: 'Agarre en curvas lentas y cuidado de las gomas. Clave en Mónaco, Singapur y Bakú.', inst: 'simu', jefe: 'tecnico' },
+  motor: { n: 'Unidad de potencia', d: 'Aceleración y velocidad en recta. Clave en Monza, Las Vegas y Bakú.', inst: 'banco', jefe: 'tecnico' },
   fiab: { n: 'Fiabilidad', d: 'Menos abandonos por roturas.', inst: 'taller', jefe: 'tecnico' },
 };
 export const TAMANOS = {
@@ -29,7 +32,7 @@ export const INSTALACIONES = {
   taller: { n: 'Taller', d: 'Mejora la fiabilidad y abarata los repuestos.', k: 1 },
   boxes: { n: 'Centro de boxes', d: 'Paradas más rápidas y parejas.', k: .5 },
 };
-const OBRA = [0, 6, 10, 16, 26, 40], VIDA = 150; // costo de llegar a cada nivel; vida útil: 10 temporadas de 15 fechas
+const OBRA = [0, 6, 10, 16, 26, 40], VIDA = 10; // costo de llegar a cada nivel; vida útil, en temporadas
 export const JEFES = {
   tecnico: { n: 'Dirección técnica', d: 'Chasis, motor y fiabilidad' }, aero: { n: 'Jefatura de aerodinámica', d: 'Proyectos de aerodinámica' }, pista: { n: 'Ingeniería de pista', d: 'Cuidado de las gomas' },
   mecanicos: { n: 'Jefatura de mecánicos', d: 'Velocidad de las paradas' }, comercial: { n: 'Dirección comercial', d: 'Valor de los patrocinios' },
@@ -41,7 +44,9 @@ export const RUBROS = {
   egr: { pilotos: 'Pilotos', personal: 'Personal', idi: 'Desarrollo del auto', operacion: 'Logística de carreras', motores: 'Unidades de potencia', repuestos: 'Repuestos y reparaciones', instal: 'Mantenimiento de fábrica', amort: 'Amortizaciones', intereses: 'Intereses', otros: 'Indemnizaciones y multas', impuesto: 'Impuesto a las ganancias' },
 };
 export const EN_TOPE = ['personal', 'idi', 'operacion', 'repuestos', 'instal']; // rubros que cuentan para el tope presupuestario
-const LOGISTICA = { suzuka: 2.6, monaco: 1.7, monza: 1.6, interlagos: 2.7, vegas: 2.6 }, MOTORES = 1.1, PESO_AERO = { suzuka: .7, monaco: .35, monza: .5, interlagos: .62, vegas: .55 };
+const LOGISTICA = { melbourne: 3, shanghai: 2.6, suzuka: 2.6, bahrein: 2.4, yeda: 2.4, miami: 2.5, montreal: 2.5, monaco: 1.7, barcelona: 1.6, spielberg: 1.6, silverstone: 1.5, spa: 1.6, hungaroring: 1.6, zandvoort: 1.6, monza: 1.6, madrid: 1.6, baku: 2.2, singapur: 2.6, austin: 2.6, mexico: 2.6, interlagos: 2.7, vegas: 2.6, lusail: 2.4, yas: 2.4 }, MOTORES = 1.1;
+const PESO_AERO = { melbourne: .58, shanghai: .6, suzuka: .7, bahrein: .52, yeda: .52, miami: .55, montreal: .42, monaco: .35, barcelona: .68, spielberg: .55, silverstone: .7, spa: .62, hungaroring: .5, zandvoort: .64, monza: .5, madrid: .5, baku: .42, singapur: .38, austin: .62, mexico: .5, interlagos: .62, vegas: .55, lusail: .68, yas: .55 };
+const viajes = (G, c) => LOGISTICA[c.id] * esc(G);
 export const EXIGENCIA = { baja: { n: 'Accesible', rival: .88, caja: 1.35, pos: 1 }, media: { n: 'Normal', rival: 1, caja: 1, pos: 0 }, alta: { n: 'Exigente', rival: 1.12, caja: .75, pos: -1 } };
 // Fuerza económica de cada equipo (0 a 1), en el orden de EQUIPOS. Estimación de juego.
 const FUERZA = [.95, 1, .95, .95, .55, .6, .5, .75, .65, .8, .6];
@@ -106,28 +111,66 @@ export function equiposSim(G, cir) {
       cuida: lim(1.12 - (e.x.chasis - 40) * .002 - (mio ? (G.jefes.pista.nivel - 55) * .0025 : e.fuerza * .05), .85, 1.15), pilotos: e.pilotos.map(id => { const p = G.pilotos[id]; return { n: p.n, a: p.a, num: p.num, nivel: nivelSim(p.nivel) + forma(G, 50 + p.num) * .012, pid: id }; }) };
   });
 }
-export const circuito = (G, f = G.fecha) => CIRCUITOS[f % CIRCUITOS.length];
+const VIEJO = ['suzuka', 'monaco', 'monza', 'interlagos', 'vegas'].map(id => CIRCUITOS.find(c => c.id === id));
+export const circuito = (G, f = G.fecha) => G.nf === 15 ? VIEJO[f % 5] : CIRCUITOS[f % CIRCUITOS.length];
 export const tablaE = G => G.equipos.map((e, i) => ({ i, e, pts: G.ptsE[i], v: G.vic[i] || 0 })).sort((a, b) => b.pts - a.pts || b.v - a.v || (G.mejorPos[a.i] || 99) - (G.mejorPos[b.i] || 99) || a.e.posAnt - b.e.posAnt);
 export const tablaP = G => G.equipos.flatMap((e, i) => e.pilotos.map(id => ({ p: G.pilotos[id], e, i }))).map(x => ({ ...x, pts: G.ptsP[x.p.id] || 0 })).sort((a, b) => b.pts - a.pts || b.p.nivel - a.p.nivel);
 export const miPos = G => tablaE(G).findIndex(x => x.i === G.mi) + 1;
 const noticia = (G, t, tipo = '') => { G.noticias.unshift({ anio: G.anio, fecha: G.fecha + 1, t, tipo }); G.noticias.length = Math.min(G.noticias.length, 40); };
 
+// ---------- Guía de la primera temporada ----------
+const anotar = (G, id) => { G.guia.h[id] = 1; };
+/** desde: fecha (contada desde 0) en la que aparece la tarea. */
+export const GUIA = [
+  { id: 'patro', desde: 0, tab: 'patro', t: 'Firmá un patrocinador', d: 'Es plata fija en cada carrera. Compará el fijo con el objetivo del bono.' },
+  { id: 'proyecto', desde: 0, tab: 'auto', t: 'Iniciá un proyecto para el auto', d: 'Los rivales mejoran en cada fecha: si no desarrollás, te quedás atrás.' },
+  { id: 'ppto', desde: 0, tab: 'ppto', t: 'Aprobá el presupuesto', d: 'Es la vara contra la que después se miden los desvíos.' },
+  { id: 'correr', desde: 0, tab: '', t: 'Corré la primera fecha', d: 'Podés manejar uno de tus autos, dirigir desde el muro o ir directo al resultado.' },
+  { id: 'cuentas', desde: 1, tab: 'resultados', t: 'Mirá cómo cerró la fecha', d: 'En Finanzas se ve qué entró, qué salió y cuánto queda para el tope.' },
+  { id: 'copia', desde: 1, tab: 'copia', t: 'Guardá una copia de la partida', d: 'La partida vive en este navegador: con la copia no la perdés.' },
+  { id: 'dotacion', desde: 2, tab: 'fabrica', t: 'Revisá la fábrica', d: 'Más ingenieros terminan antes y mejor los proyectos. Una obra rinde varios años.' },
+  { id: 'proximo', desde: 12, tab: 'auto', t: 'Empezá a trabajar en el auto del año próximo', d: 'Lo que termine antes del cierre ya está puesto cuando arranca la temporada.' },
+];
+/** Tareas para mostrar ahora, o null si la guía está cerrada o terminada. */
+export function guia(G) {
+  if (G.guia.cerrada) return null; if (G.pptoOk) anotar(G, 'ppto'); const h = G.guia.h, tarde = G.anio > 2026;
+  const L = GUIA.filter(x => (tarde || G.fecha >= x.desde) && (x.id !== 'patro' || h.patro || G.ofertas.some(o => lugarPatro(G, o) > 0))).map(x => ({ ...x, ok: !!h[x.id] })); // sin una oferta para firmar, esa tarea no se pide
+  return L.every(x => x.ok) && (tarde || G.fecha >= GUIA.at(-1).desde) ? null : L;
+}
+export const marcarGuia = anotar;
+
+// ---------- Manejar un auto ----------
+const manejo0 = () => ({ nivel: 35, n: 0, dif: 0 });
+/** Ritmo de los demás autos cuando maneja el usuario: 0,77 (nivel 0), 0,95 (nivel 50, dificultad normal) y 1,01 (nivel 100). */
+export const ritmoRival = G => { const n = G.manejo.nivel; return n < 50 ? .77 + .0036 * n : .95 + .0012 * (n - 50); };
+/** Ajusta el nivel después de una carrera manejada. esp: puesto que le corresponde al auto; motivo: rotura ajena al manejo. Las tres primeras carreras corrigen más. */
+export function ajustarNivel(G, pos, esp, { abandono = false, motivo = '' } = {}) {
+  const M = G.manejo, d = abandono ? (motivo ? 0 : -4) : lim((esp - pos) * (M.n < 3 ? 2.7 : 1.8) + (pos === 1 ? 3 : 0), M.n < 3 ? -16 : -10, M.n < 3 ? 16 : 10), n = Math.round(lim(M.nivel + d, 0, 100)); M.dif = n - M.nivel; M.nivel = n; M.n++; return M.dif;
+}
+
 // ---------- Desarrollo ----------
 export const cupoProyectos = G => 2 + (G.niveles.diseno >= 3) + (G.niveles.diseno >= 5);
-export function eficiencia(G, area) { const A = AREAS[area]; return lim(.55 + .075 * G.niveles[A.inst] + .005 * (G.jefes[A.jefe].nivel - 50) + .12 * (G.dot.ing / 300 - 1), .3, 1.5) * (1 - G.castigo); }
+/** Aporte de la dotación de ingeniería, con rendimiento decreciente (raíz cuadrada). 1 = 240 personas. */
+const aporteIng = n => Math.sqrt(n / 240);
+export const calidadIng = n => 1 + .55 * (aporteIng(n) - 1), velocidadIng = n => 1 / (1 - .6 * (aporteIng(n) - 1));
+export function eficiencia(G, area) { const A = AREAS[area]; return lim((.55 + .075 * G.niveles[A.inst] + .005 * (G.jefes[A.jefe].nivel - 50)) * calidadIng(G.dot.ing), .3, 1.6) * (1 - G.castigo); }
 export function estimar(G, area, tam) {
-  const T = TAMANOS[tam], x = G.equipos[G.mi].x[area], g = T.puntos * (area === 'fiab' ? 1.7 : 1) * eficiencia(G, area) * rinde(x);
-  return { min: r2(g * .65), max: r2(g * 1.35), medio: g, costo: r2(T.costo * (1.06 - .03 * G.niveles.diseno)), fechas: T.fechas, riesgo: T.falla };
+  const T = TAMANOS[tam], x = G.equipos[G.mi].x[area], g = T.puntos * (area === 'fiab' ? 1.7 : 1) * eficiencia(G, area) * rinde(x), trabajo = plazo(G, T.fechas);
+  return { min: r2(g * .65), max: r2(g * 1.35), medio: g, costo: r2(T.costo * (1.06 - .03 * G.niveles.diseno)), trabajo, fechas: Math.ceil(trabajo / velocidadIng(G.dot.ing) - .001), riesgo: T.falla };
 }
+/** Carreras que faltan para terminar un proyecto con la dotación actual. */
+export const faltan = (G, p) => Math.max(1, Math.ceil((p.fechas - p.hecho) / velocidadIng(G.dot.ing) - .001));
+/** Cuándo termina algo que lleva n carreras más: { anio, fecha, pasa } (pasa: después del cierre de esta temporada). */
+export const cuandoTermina = (G, n) => { const f = G.fecha + n; return f <= G.nf ? { anio: G.anio, fecha: f, pasa: false } : { anio: G.anio + 1, fecha: f - G.nf, pasa: true }; };
 export function iniciarProyecto(G, area, tam, prox = false) {
   if (G.proyectos.length >= cupoProyectos(G)) return { ok: false, msg: 'No quedan lugares: esperá a que termine un proyecto o ampliá el centro de diseño.' };
-  const e = estimar(G, area, tam); G.proyectos.push({ id: G.cont++, area, tam, prox, costo: e.costo, fechas: e.fechas, hecho: 0, medio: e.medio, gastado: 0 });
-  return { ok: true, msg: `${TAMANOS[tam].n} de ${AREAS[area].n.toLowerCase()} en marcha.` };
+  const e = estimar(G, area, tam), c = cuandoTermina(G, e.fechas), para = G.anio + (prox ? 1 : 0); G.proyectos.push({ id: G.cont++, area, tam, para, costo: e.costo, fechas: e.trabajo, hecho: 0, medio: e.medio, gastado: 0 }); anotar(G, 'proyecto'); if (prox) anotar(G, 'proximo');
+  return { ok: true, msg: `${TAMANOS[tam].n} de ${AREAS[area].n.toLowerCase()} en marcha.${c.pasa ? ` No llega al cierre de ${G.anio}: la mejora entra al auto de ${c.anio} en la fecha ${c.fecha}.` : ''}` };
 }
 export function cancelarProyecto(G, id) { G.proyectos = G.proyectos.filter(p => p.id !== id); return { ok: true, msg: 'Proyecto cancelado. Lo ya gastado no se recupera.' }; }
 
 // ---------- Fábrica ----------
-export const costoObra = (G, k) => r2(OBRA[G.niveles[k] + 1] * INSTALACIONES[k].k), fechasObra = (G, k) => 2 + G.niveles[k];
+export const costoObra = (G, k) => r2(OBRA[G.niveles[k] + 1] * INSTALACIONES[k].k), fechasObra = (G, k) => plazo(G, 2 + G.niveles[k]);
 export function construir(G, k) {
   if (G.niveles[k] >= 5) return { ok: false, msg: 'Ya está en el nivel máximo.' }; if (G.obras.some(o => o.k === k)) return { ok: false, msg: 'Esa obra ya está en curso.' };
   const c = costoObra(G, k); if (G.caja < c) return { ok: false, msg: 'No alcanza la caja para esta obra.' };
@@ -138,19 +181,19 @@ export function dotacion(G, k, d) {
   const c = q > 0 ? q * D.costo * .1 : -q * D.costo * .3; egreso(G, q > 0 ? 'personal' : 'otros', c); G.dot[k] = n;
   return { ok: true, msg: q > 0 ? `Se incorporan ${q} personas (selección: US$ ${plata(c)} M).` : `Salen ${-q} personas (indemnizaciones: US$ ${plata(c)} M).` };
 }
-export const salidaJefe = (G, k) => r2(G.jefes[k].sueldo * ((FECHAS - G.fecha) / FECHAS + Math.max(0, G.jefes[k].hasta - G.anio)) * .5);
+export const salidaJefe = (G, k) => r2(G.jefes[k].sueldo * ((G.nf - G.fecha) / G.nf + Math.max(0, G.jefes[k].hasta - G.anio)) * .5);
 export function contratarJefe(G, id) { const c = G.cands.find(x => x.id === id); if (!c) return { ok: false, msg: 'Esa persona ya no está disponible.' }; const s = salidaJefe(G, c.rol); egreso(G, 'otros', s); G.jefes[c.rol] = c; G.cands = G.cands.filter(x => x.id !== id); return { ok: true, msg: `${c.n} se suma al equipo.` }; }
 export function renovarJefe(G, k) { const j = G.jefes[k]; j.sueldo = r2(Math.max(j.sueldo * 1.06, sueldoJefe(j.nivel))); j.hasta = Math.max(j.hasta, G.anio) + 2; return { ok: true, msg: `${j.n} renueva hasta ${j.hasta}.` }; }
 
 // ---------- Pilotos ----------
-export const abiertoMercado = G => G.fecha >= 5;
+export const abreMercado = G => Math.round(G.nf / 3), abiertoMercado = G => G.fecha >= abreMercado(G);
 export const pide = (G, p) => r2(Math.max(.8, sueldoDe(p.nivel + Math.max(0, p.pot - p.nivel) * .25) * lim(1.3 - G.equipos[G.mi].prest * .4, .9, 1.3)));
 export function probAcepta(G, p, factor) { const mio = p.eq === G.mi; return lim(.5 + (G.equipos[G.mi].prest - (p.nivel - 64) / 36 + .3) * 1.15 + (factor - 1) * 2.2 + (mio ? .2 : 0) + (p.eq < 0 ? .35 : 0), 0, .97); }
 export const interes = q => q > .75 ? 'Alto' : q > .45 ? 'Medio' : q > .15 ? 'Bajo' : 'Nulo';
 const plata = x => x.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Antes de la primera carrera de un equipo recién creado, elegir pilotos no tiene costo. */
 export const eligeLibre = G => G.mi === 11 && !G.carreras.length && !G.hist.length;
-export const salidaPiloto = (G, p) => eligeLibre(G) ? 0 : r2(p.sueldo * ((FECHAS - G.fecha) / FECHAS + .3 * Math.max(0, p.hasta - G.anio)));
+export const salidaPiloto = (G, p) => eligeLibre(G) ? 0 : r2(p.sueldo * ((G.nf - G.fecha) / G.nf + .3 * Math.max(0, p.hasta - G.anio)));
 /** Oferta a un piloto. lugar: 0 o 1. ya: reemplazo inmediato (solo libres); si no, contrato desde la próxima temporada. */
 export function ofrecerPiloto(G, id, factor, anios, lugar, ya) {
   const p = G.pilotos[id], mi = G.equipos[G.mi], clave = `${G.anio}-${G.fecha}`; if (p.trato === clave) return { ok: false, msg: `${p.n} ya respondió. Podés volver a intentar después de la próxima carrera.` };
@@ -169,15 +212,15 @@ const activos = (G, t) => G.patro.filter(s => s.tipo === t && s.desde <= G.anio)
 function oferta(G, tipo, desde, base) {
   const e = G.equipos[G.mi], usadas = new Set([...G.patro, ...G.ofertas].map(s => s.marca)), M = base ? [base.marca, base.rubro] : elegir(G, MARCAS.filter(m => !usadas.has(m[0]))), pos = miPos(G) || e.posAnt, c = CUPOS[tipo];
   const nivel = pos <= 2 ? ['podio', 'victoria', 'top6'] : pos <= 4 ? ['podio', 'top6', 'puntos'] : pos <= 8 ? ['puntos', 'top6', 'ambos'] : ['puntos', 'ambos', 'ambos'], obj = tipo === 'tecnico' && az(G) < .4 ? 'ambos' : elegir(G, nivel);
-  const fijo = r2(c.base * (.55 + .75 * e.prest) * (.8 + .4 * az(G)) * (1 + (G.jefes.comercial.nivel - 60) * .004) * (base ? 1.03 : 1)), bono = r2(c.base * .011 * OBJ[obj].v * (.7 + .6 * az(G)));
-  return { id: G.cont++, marca: M[0], rubro: M[1], tipo, fijo, bono, obj, anios: 1 + (az(G) * 3 | 0), desde, vence: G.fecha + 3, renueva: !!base, si: 0, tot: 0 };
+  const fijo = r2(c.base * (.55 + .75 * e.prest) * (.8 + .4 * az(G)) * (1 + (G.jefes.comercial.nivel - 60) * .004) * (base ? 1.03 : 1)), bono = r2(c.base * .011 * esc(G) * OBJ[obj].v * (.7 + .6 * az(G)));
+  return { id: G.cont++, marca: M[0], rubro: M[1], tipo, fijo, bono, obj, anios: 1 + (az(G) * 3 | 0), desde, vence: G.fecha + plazo(G, 3), renueva: !!base, si: 0, tot: 0 };
 }
 function ofertas(G) {
   G.ofertas = G.ofertas.filter(o => o.vence > G.fecha && o.desde >= G.anio);
   for (const t in CUPOS) {
     const libre = CUPOS[t].c - activos(G, t).length, pend = d => G.ofertas.filter(o => o.tipo === t && o.desde === d).length;
     if (libre > 0 && pend(G.anio) < libre + 1 && az(G) < .75) G.ofertas.push(oferta(G, t, G.anio));
-    if (G.fecha >= 9) {
+    if (G.fecha >= plazo(G, 9)) {
       const vencen = activos(G, t).filter(s => s.hasta <= G.anio), fut = G.patro.filter(s => s.tipo === t && s.desde > G.anio).length; if (libre + vencen.length - fut <= 0) continue;
       const s = vencen.find(s => !s.hablo); if (s) { s.hablo = true; if (az(G) < .35 + .6 * (s.tot ? s.si / s.tot : .5)) { G.ofertas.push(oferta(G, t, G.anio + 1, s)); continue; } noticia(G, `${s.marca} no va a renovar cuando termine el contrato.`, 'malo'); }
       if (pend(G.anio + 1) < 2 && az(G) < .5) G.ofertas.push(oferta(G, t, G.anio + 1));
@@ -185,9 +228,15 @@ function ofertas(G) {
   }
 }
 export const lugarPatro = (G, o) => o.desde <= G.anio ? CUPOS[o.tipo].c - activos(G, o.tipo).length : CUPOS[o.tipo].c - G.patro.filter(s => s.tipo === o.tipo && (s.desde > G.anio || s.hasta > G.anio)).length;
-export function aceptarPatro(G, id) { const o = G.ofertas.find(x => x.id === id); if (!o) return { ok: false, msg: 'La oferta ya no está.' }; if (lugarPatro(G, o) <= 0) return { ok: false, msg: 'No hay lugar para ese tipo de patrocinador.' }; o.hasta = o.desde + o.anios - 1; G.patro.push(o); G.ofertas = G.ofertas.filter(x => x !== o); noticia(G, `${o.marca} firma como patrocinador ${CUPOS[o.tipo].n.toLowerCase()} hasta ${o.hasta}.`); return { ok: true, msg: `Contrato firmado con ${o.marca}.` }; }
-export const probNegociar = G => lim(.3 + .005 * (G.jefes.comercial.nivel - 45) + .15 * G.equipos[G.mi].prest, .2, .8);
-export function negociarPatro(G, id) { const o = G.ofertas.find(x => x.id === id); if (!o || o.nego) return { ok: false, msg: 'No aceptan volver a negociar.' }; o.nego = true; if (az(G) < probNegociar(G)) { o.fijo = r2(o.fijo * 1.15); o.bono = r2(o.bono * 1.1); return { ok: true, msg: `${o.marca} mejora la oferta.` }; } G.ofertas = G.ofertas.filter(x => x !== o); return { ok: false, msg: `${o.marca} retira la oferta.` }; }
+export function aceptarPatro(G, id) { const o = G.ofertas.find(x => x.id === id); if (!o) return { ok: false, msg: 'La oferta ya no está.' }; if (lugarPatro(G, o) <= 0) return { ok: false, msg: 'No hay lugar para ese tipo de patrocinador.' }; o.hasta = o.desde + o.anios - 1; G.patro.push(o); anotar(G, 'patro'); G.ofertas = G.ofertas.filter(x => x !== o); noticia(G, `${o.marca} firma como patrocinador ${CUPOS[o.tipo].n.toLowerCase()} hasta ${o.hasta}.`); return { ok: true, msg: `Contrato firmado con ${o.marca}.` }; }
+/** Qué puede pasar al negociar: { mejora, igual, retira }. La oferta se cae solo algunas veces. */
+export function riesgoNegociar(G) { const n = G.jefes.comercial.nivel, m = lim(.34 + .006 * (n - 45) + .16 * G.equipos[G.mi].prest, .25, .8), r = (1 - m) * lim(.24 - .003 * (n - 45), .08, .24); return { mejora: m, igual: 1 - m - r, retira: r }; }
+export function negociarPatro(G, id) {
+  const o = G.ofertas.find(x => x.id === id); if (!o || o.nego) return { ok: false, msg: 'No aceptan volver a negociar.' }; o.nego = true; const q = riesgoNegociar(G), z = az(G);
+  if (z < q.mejora) { o.fijo = r2(o.fijo * 1.15); o.bono = r2(o.bono * 1.1); return { ok: true, msg: `${o.marca} mejora la oferta.` }; }
+  if (z < 1 - q.retira) return { ok: false, msg: `${o.marca} no mejora la oferta, pero la mantiene.` };
+  G.ofertas = G.ofertas.filter(x => x !== o); return { ok: false, msg: `${o.marca} retira la oferta.` };
+}
 
 // ---------- Préstamos ----------
 export const ingresoAnual = G => r2(premioDe(G.equipos[G.mi].posAnt) + activos(G, 'titular').concat(activos(G, 'principal'), activos(G, 'tecnico')).reduce((s, p) => s + p.fijo, 0) + comercialAnual(G));
@@ -195,19 +244,19 @@ export const limiteDeuda = G => Math.max(0, r2(ingresoAnual(G) * .5 - deuda(G)))
 export function tomarPrestamo(G, m, cuotas) { if (m > limiteDeuda(G)) return { ok: false, msg: 'El banco no presta más que la mitad de tus ingresos anuales, contando la deuda que ya tenés.' }; const t = tasa(G, m); mover(G, 'fin', m); G.prestamos.push({ id: G.cont++, capital: m, saldo: m, tasa: t, cuotas, restan: cuotas }); return { ok: true, msg: `Ingresan US$ ${m} M al ${t.toLocaleString('es-AR')} % anual.` }; }
 export function cancelarPrestamo(G, id) { const p = G.prestamos.find(x => x.id === id); if (!p || G.caja < p.saldo) return { ok: false, msg: 'No alcanza la caja para cancelarlo.' }; mover(G, 'fin', -p.saldo); G.prestamos = G.prestamos.filter(x => x !== p); return { ok: true, msg: 'Préstamo cancelado.' }; }
 /** Cuota que viene de un préstamo: capital fijo (sistema alemán) más interés sobre el saldo. */
-export const cuota = p => { const c = p.restan <= 1 ? p.saldo : r2(p.capital / p.cuotas), i = r2(p.saldo * p.tasa / 100 / FECHAS); return { capital: c, interes: i, total: r2(c + i) }; };
+export const cuota = (G, p) => { const c = p.restan <= 1 ? p.saldo : r2(p.capital / p.cuotas), i = r2(p.saldo * p.tasa / 100 / G.nf); return { capital: c, interes: i, total: r2(c + i) }; };
 
 // ---------- Presupuesto y proyección ----------
 export const premioDe = pos => 146 - 6 * (pos - 1), comercialAnual = G => 10 + 25 * G.equipos[G.mi].prest;
-const porFecha = G => ({ pilotos: G.equipos[G.mi].pilotos.reduce((s, id) => s + G.pilotos[id].sueldo, 0) / FECHAS, personal: (G.dot.ing * DOTACION.ing.costo + G.dot.mec * DOTACION.mec.costo + Object.values(G.jefes).reduce((s, j) => s + j.sueldo, 0)) / FECHAS, instal: suma(G.niveles) * .06 });
+const porFecha = G => ({ pilotos: G.equipos[G.mi].pilotos.reduce((s, id) => s + G.pilotos[id].sueldo, 0) / G.nf, personal: (G.dot.ing * DOTACION.ing.costo + G.dot.mec * DOTACION.mec.costo + Object.values(G.jefes).reduce((s, j) => s + j.sueldo, 0)) / G.nf, instal: suma(G.niveles) * .06 * esc(G) });
 /** Cómo cierra el año si no se decide nada nuevo: lo ya registrado más lo comprometido para las fechas que faltan. */
 export function proyeccion(G) {
-  const T = acumulado(G), n = G.fase === 'cierre' ? 0 : FECHAS - G.fecha, F = porFecha(G), pas = G.fecha, m = r2; if (!n) return T;
-  T.ing.premios = m(T.ing.premios + premioDe(G.equipos[G.mi].posAnt) / FECHAS * n); T.ing.patrocinio = m(T.ing.patrocinio + G.patro.filter(s => s.desde <= G.anio).reduce((s, p) => s + p.fijo, 0) / FECHAS * n); T.ing.comercial = m(T.ing.comercial + comercialAnual(G) / FECHAS * n);
+  const T = acumulado(G), n = G.fase === 'cierre' ? 0 : G.nf - G.fecha, F = porFecha(G), pas = G.fecha, m = r2; if (!n) return T;
+  T.ing.premios = m(T.ing.premios + premioDe(G.equipos[G.mi].posAnt) / G.nf * n); T.ing.patrocinio = m(T.ing.patrocinio + G.patro.filter(s => s.desde <= G.anio).reduce((s, p) => s + p.fijo, 0) / G.nf * n); T.ing.comercial = m(T.ing.comercial + comercialAnual(G) / G.nf * n);
   T.ing.bonos = m(T.ing.bonos + (pas ? T.ing.bonos / pas : G.patro.filter(s => s.desde <= G.anio).reduce((s, p) => s + p.bono, 0) * .4) * n);
-  for (const k of ['pilotos', 'personal', 'instal']) T.egr[k] = m(T.egr[k] + F[k] * n); T.egr.motores = m(T.egr.motores + MOTORES * n); T.egr.repuestos = m(T.egr.repuestos + (pas ? T.egr.repuestos / pas : .75) * n);
-  for (let f = G.fecha; f < FECHAS; f++) T.egr.operacion = m(T.egr.operacion + LOGISTICA[circuito(G, f).id]); for (const p of G.proyectos) T.egr.idi = m(T.egr.idi + (p.costo - p.gastado) * Math.min(1, n / (p.fechas - p.hecho)));
-  for (const b of G.bienes) T.egr.amort = m(T.egr.amort + Math.min(neto(b), b.costo / b.vida * n)); for (const p of G.prestamos) { let s = p.saldo, c = p.capital / p.cuotas; for (let i = 0; i < n && s > 0; i++) { T.egr.intereses += s * p.tasa / 100 / FECHAS; s -= c; } } T.egr.intereses = m(T.egr.intereses);
+  for (const k of ['pilotos', 'personal', 'instal']) T.egr[k] = m(T.egr[k] + F[k] * n); T.egr.motores = m(T.egr.motores + MOTORES * esc(G) * n); T.egr.repuestos = m(T.egr.repuestos + (pas ? T.egr.repuestos / pas : .75 * esc(G)) * n);
+  for (let f = G.fecha; f < G.nf; f++) T.egr.operacion = m(T.egr.operacion + viajes(G, circuito(G, f))); for (const p of G.proyectos) T.egr.idi = m(T.egr.idi + (p.costo - p.gastado) * Math.min(1, n * velocidadIng(G.dot.ing) / (p.fechas - p.hecho)));
+  for (const b of G.bienes) T.egr.amort = m(T.egr.amort + Math.min(neto(b), b.costo / b.vida * n)); for (const p of G.prestamos) { let s = p.saldo, c = p.capital / p.cuotas; for (let i = 0; i < n && s > 0; i++) { T.egr.intereses += s * p.tasa / 100 / G.nf; s -= c; } } T.egr.intereses = m(T.egr.intereses);
   const antes = resultado(T); T.egr.impuesto = Math.max(0, m(antes * IMPUESTO)); return T;
 }
 export function sugerirPresupuesto(G) {
@@ -216,10 +265,10 @@ export function sugerirPresupuesto(G) {
 }
 /** Presupuesto contra real. Desvío positivo = más de lo previsto. */
 export function control(G) {
-  const T = acumulado(G), Y = proyeccion(G), n = G.fase === 'cierre' ? FECHAS : G.fecha, f = lado => Object.entries(RUBROS[lado]).map(([k, t]) => { const a = G.ppto[lado][k], af = k === 'impuesto' ? (n >= FECHAS ? a : 0) : k === 'operacion' ? a * logisticaHasta(G, n) : a * n / FECHAS; return { k, t, anual: a, afecha: r2(af), real: T[lado][k], desvio: r2(T[lado][k] - af), proy: Y[lado][k] }; });
+  const T = acumulado(G), Y = proyeccion(G), n = G.fase === 'cierre' ? G.nf : G.fecha, f = lado => Object.entries(RUBROS[lado]).map(([k, t]) => { const a = G.ppto[lado][k], af = k === 'impuesto' ? (n >= G.nf ? a : 0) : k === 'operacion' ? a * logisticaHasta(G, n) : a * n / G.nf; return { k, t, anual: a, afecha: r2(af), real: T[lado][k], desvio: r2(T[lado][k] - af), proy: Y[lado][k] }; });
   return { ing: f('ing'), egr: f('egr') };
 }
-const logisticaHasta = (G, n) => { let a = 0, b = 0; for (let f = 0; f < FECHAS; f++) { const c = LOGISTICA[circuito(G, f).id]; b += c; if (f < n) a += c; } return a / b; };
+const logisticaHasta = (G, n) => { let a = 0, b = 0; for (let f = 0; f < G.nf; f++) { const c = viajes(G, circuito(G, f)); b += c; if (f < n) a += c; } return a / b; };
 
 // ---------- Directorio ----------
 function objetivos(G) {
@@ -232,8 +281,8 @@ export const textosObjetivo = G => [G.dir.pos >= G.equipos.length ? 'Completar l
 // ---------- Partida nueva ----------
 /** op: { eq: índice de EQUIPOS o null, propia: {nombre, c1, c2, c3}, exigencia, vueltas, semilla } */
 export function crear(op) {
-  const G = { v: VERSION, sem: op.semilla || (Math.random() * 2e9 | 0) + 7, anio: 2026, fecha: 0, fase: 'temporada', exig: op.exigencia || 'media', vueltas: op.vueltas || 10, cont: 1, usados: [], pilotos: {}, equipos: [], noticias: [], libro: [], per: periodo(), caja: 0, cxc: 0, imp: 0, resAnt: 0, tope: TOPE, castigo: 0,
-    proyectos: [], obras: [], bienes: [], prestamos: [], patro: [], ofertas: [], futuros: [null, null], prox: { aero: 0, chasis: 0, motor: 0, fiab: 0 }, ptsE: [], ptsP: {}, vic: {}, mejorPos: {}, hist: [], carreras: [], rojo: 0, regla: 2030, fin: null };
+  const G = { v: VERSION, nf: FECHAS, sem: op.semilla || (Math.random() * 2e9 | 0) + 7, anio: 2026, fecha: 0, fase: 'temporada', exig: op.exigencia || 'media', vueltas: op.vueltas || 10, cont: 1, usados: [], pilotos: {}, equipos: [], noticias: [], libro: [], per: periodo(), caja: 0, cxc: 0, imp: 0, resAnt: 0, tope: TOPE, castigo: 0,
+    proyectos: [], obras: [], bienes: [], prestamos: [], patro: [], ofertas: [], futuros: [null, null], prox: { aero: 0, chasis: 0, motor: 0, fiab: 0 }, ptsE: [], ptsP: {}, vic: {}, mejorPos: {}, hist: [], carreras: [], rojo: 0, regla: 2030, fin: null, manejo: manejo0(), guia: { h: {}, cerrada: false } };
   for (let i = 0; i < 6; i++) az(G); const E = EXIGENCIA[G.exig];
   EQUIPOS.forEach((e, i) => {
     const c = 90 - (1 - e.carga) / .0019, d = (az(G) - .5) * 9, f = FUERZA[i]; G.equipos.push({ id: e.id, nombre: e.nombre, color: e.color, c1: e.c1, c2: e.c2, c3: e.c3, fuerza: f, posAnt: i + 1, prest: r2(f * .5 + (11 - i) / 11 * .5), x: { aero: r2(c + d * .4), chasis: r2(c - d * .6), motor: r2(90 - (1 - e.motor) / .001), fiab: r2(48 + 30 * f + az(G) * 8) }, pilotos: e.pilotos.map(p => 'r' + p.num) });
@@ -249,7 +298,7 @@ export function crear(op) {
   G.niveles = Object.fromEntries(Object.keys(INSTALACIONES).map((k, i) => [k, propia ? (k === 'tunel' || k === 'banco' ? 1 : 2) : lim(Math.round(1.1 + f * 2.7 + (az(G) - .5) * 1.4), 1, 4)]));
   G.dot = propia ? { ing: 180, mec: 110 } : { ing: Math.round((150 + 250 * f) / 10) * 10, mec: Math.round((105 + 105 * f) / 10) * 10 };
   G.jefes = Object.fromEntries(Object.keys(JEFES).map(k => [k, jefe(G, k, lim(46 + 34 * f + az(G) * 12, 45, 92))]));
-  for (const k in G.niveles) { let c = 0; for (let n = 1; n <= G.niveles[k]; n++) c += OBRA[n] * INSTALACIONES[k].k; c = r2(c); G.bienes.push({ k, n: `${INSTALACIONES[k].n} (existente)`, costo: c, amort: r2(c / 2), vida: VIDA, alta: 'Apertura' }); }
+  for (const k in G.niveles) { let c = 0; for (let n = 1; n <= G.niveles[k]; n++) c += OBRA[n] * INSTALACIONES[k].k; c = r2(c); G.bienes.push({ k, n: `${INSTALACIONES[k].n} (existente)`, costo: c, amort: r2(c / 2), vida: VIDA * G.nf, alta: 'Apertura' }); }
   G.caja = r2((propia ? 110 : 26 + 30 * f) * E.caja); G.capital = r2(G.caja + G.bienes.reduce((s, b) => s + neto(b), 0));
   if (!propia) for (const [t, n] of [['titular', 1], ['principal', 2], ['tecnico', 2]]) for (let i = 0; i < n; i++) { const o = oferta(G, t, 2026); o.hasta = 2026 + (az(G) * 2.6 | 0); G.patro.push(o); }
   candidatos(G); ofertas(G); if (propia) for (const [t, n] of [['titular', 2], ['principal', 3], ['tecnico', 3]]) while (G.ofertas.filter(o => o.tipo === t).length < n) G.ofertas.push(oferta(G, t, 2026));
@@ -259,41 +308,42 @@ export function crear(op) {
 // ---------- Cierre de cada fecha ----------
 /** res: autos en orden de llegada, [{ pid, ei, abandono, motivo, dano }]. */
 export function cerrarFecha(G, res) {
-  const cir = circuito(G), mi = G.equipos[G.mi], ult = G.fecha === FECHAS - 1, avisos = [];
+  const cir = circuito(G), mi = G.equipos[G.mi], ult = G.fecha === G.nf - 1, avisos = [];
   // Se cobran los bonos de la carrera anterior y se paga el impuesto del año pasado
   if (G.cxc) { mover(G, 'oper', G.cxc); G.cxc = 0; } if (G.imp && G.fecha === 0) { mover(G, 'oper', -G.imp); G.imp = 0; }
+  anotar(G, 'correr');
   // Resultado deportivo
   const R = res.map((r, i) => ({ ...r, pos: i + 1, pts: r.abandono ? 0 : PUNTOS[i] || 0 })); for (const r of R) { G.ptsE[r.ei] += r.pts; G.ptsP[r.pid] = (G.ptsP[r.pid] || 0) + r.pts; if (r.pos === 1) G.vic[r.ei] = (G.vic[r.ei] || 0) + 1; if (!r.abandono) G.mejorPos[r.ei] = Math.min(G.mejorPos[r.ei] || 99, r.pos); }
   const M = R.filter(r => r.ei === G.mi), pos = miPos(G); G.carreras.push({ cir: cir.id, gana: G.pilotos[R[0].pid].n, eq: R[0].ei, mios: M.map(r => ({ n: G.pilotos[r.pid].a, pos: r.pos, ab: !!r.abandono, pts: r.pts })), puesto: pos });
   // Ingresos
-  ingreso(G, 'premios', premioDe(mi.posAnt) / FECHAS); ingreso(G, 'comercial', comercialAnual(G) / FECHAS * (.9 + .2 * az(G)));
-  const act = G.patro.filter(s => s.desde <= G.anio); let bonos = 0; ingreso(G, 'patrocinio', act.reduce((s, p) => s + p.fijo, 0) / FECHAS);
+  ingreso(G, 'premios', premioDe(mi.posAnt) / G.nf); ingreso(G, 'comercial', comercialAnual(G) / G.nf * (.9 + .2 * az(G)));
+  const act = G.patro.filter(s => s.desde <= G.anio); let bonos = 0; ingreso(G, 'patrocinio', act.reduce((s, p) => s + p.fijo, 0) / G.nf);
   for (const s of act) { s.tot++; if (OBJ[s.obj].ok(M)) { s.si++; bonos += ingreso(G, 'bonos', s.bono, true); } } if (bonos) avisos.push(`Bonos por objetivos: US$ ${plata(bonos)} M, a cobrar en la próxima fecha.`);
   // Egresos corrientes
-  const F = porFecha(G); egreso(G, 'pilotos', F.pilotos); egreso(G, 'personal', F.personal); egreso(G, 'instal', F.instal); egreso(G, 'operacion', LOGISTICA[cir.id]); egreso(G, 'motores', MOTORES);
-  egreso(G, 'repuestos', M.reduce((s, r) => s + .22 + (r.dano || 0) * 1.4 + (r.abandono ? .8 : 0), 0) * (1.12 - .06 * G.niveles.taller) * (1.1 - .1 * Math.min(1, G.dot.mec / 200)));
+  const F = porFecha(G); egreso(G, 'pilotos', F.pilotos); egreso(G, 'personal', F.personal); egreso(G, 'instal', F.instal); egreso(G, 'operacion', viajes(G, cir)); egreso(G, 'motores', MOTORES * esc(G));
+  egreso(G, 'repuestos', M.reduce((s, r) => s + .22 + (r.dano || 0) * 1.4 + (r.abandono ? .8 : 0), 0) * (1.12 - .06 * G.niveles.taller) * (1.1 - .1 * Math.min(1, G.dot.mec / 200)) * esc(G));
   // Desarrollo
   for (const p of G.proyectos) {
-    p.hecho++; const c = p.hecho >= p.fechas ? r2(p.costo - p.gastado) : r2(p.costo / p.fechas); p.gastado = r2(p.gastado + egreso(G, 'idi', c));
-    if (p.hecho >= p.fechas) { const mal = az(G) < TAMANOS[p.tam].falla, g = r2(p.medio * (mal ? .12 : .65 + .7 * az(G))); if (p.prox) G.prox[p.area] = r2(G.prox[p.area] + g); else mi.x[p.area] = r2(Math.min(118, mi.x[p.area] + g)); const t = `${TAMANOS[p.tam].n} de ${AREAS[p.area].n.toLowerCase()}: ${mal ? 'no funcionó como se esperaba' : 'listo'}, +${g.toLocaleString('es-AR', { maximumFractionDigits: 1 })} puntos${p.prox ? ` para el auto de ${G.anio + 1}` : ''}.`; avisos.push(t); noticia(G, t, mal ? 'malo' : 'bueno'); }
+    const v = Math.min(velocidadIng(G.dot.ing), p.fechas - p.hecho); p.hecho = p.fechas - p.hecho - v < .005 ? p.fechas : Math.round((p.hecho + v) * 1e4) / 1e4; const c = p.hecho >= p.fechas ? r2(p.costo - p.gastado) : r2(p.costo * v / p.fechas); p.gastado = r2(p.gastado + egreso(G, 'idi', c));
+    if (p.hecho >= p.fechas) { const mal = az(G) < TAMANOS[p.tam].falla, g = r2(p.medio * (mal ? .12 : .65 + .7 * az(G))); const sig = p.para > G.anio; if (sig) G.prox[p.area] = r2(G.prox[p.area] + g); else mi.x[p.area] = r2(Math.min(118, mi.x[p.area] + g)); const t = `${TAMANOS[p.tam].n} de ${AREAS[p.area].n.toLowerCase()}: ${mal ? 'no funcionó como se esperaba' : 'listo'}, +${g.toLocaleString('es-AR', { maximumFractionDigits: 1 })} puntos${sig ? ` para el auto de ${G.anio + 1}` : ''}.`; avisos.push(t); noticia(G, t, mal ? 'malo' : 'bueno'); }
   }
   G.proyectos = G.proyectos.filter(p => p.hecho < p.fechas);
   // Amortización lineal de lo que ya está en uso; después entran en servicio las obras terminadas
   for (const b of G.bienes) { const c = Math.min(neto(b), r2(b.costo / b.vida)); b.amort = r2(b.amort + c); G.per.egr.amort = r2(G.per.egr.amort + c); } G.bienes = G.bienes.filter(b => neto(b) > 0);
-  for (const o of G.obras) if (++o.hecho >= o.fechas) { G.niveles[o.k]++; G.bienes.push({ k: o.k, n: `${INSTALACIONES[o.k].n}, nivel ${G.niveles[o.k]}`, costo: o.costo, amort: 0, vida: VIDA, alta: `${G.anio}, fecha ${G.fecha + 1}` }); const t = `Obra terminada: ${INSTALACIONES[o.k].n}, nivel ${G.niveles[o.k]}.`; avisos.push(t); noticia(G, t, 'bueno'); } G.obras = G.obras.filter(o => o.hecho < o.fechas);
+  for (const o of G.obras) if (++o.hecho >= o.fechas) { G.niveles[o.k]++; G.bienes.push({ k: o.k, n: `${INSTALACIONES[o.k].n}, nivel ${G.niveles[o.k]}`, costo: o.costo, amort: 0, vida: VIDA * G.nf, alta: `${G.anio}, fecha ${G.fecha + 1}` }); const t = `Obra terminada: ${INSTALACIONES[o.k].n}, nivel ${G.niveles[o.k]}.`; avisos.push(t); noticia(G, t, 'bueno'); } G.obras = G.obras.filter(o => o.hecho < o.fechas);
   // Financiación
-  for (const p of G.prestamos) { const c = cuota(p); egreso(G, 'intereses', c.interes); mover(G, 'fin', -c.capital); p.saldo = r2(p.saldo - c.capital); p.restan--; } G.prestamos = G.prestamos.filter(p => p.restan > 0 && p.saldo > 0);
-  if (G.caja < 0) { egreso(G, 'intereses', -G.caja * .012); G.rojo++; avisos.push(`La caja quedó en descubierto. Tenés ${Math.max(0, 3 - G.rojo)} ${3 - G.rojo === 1 ? 'fecha' : 'fechas'} para volver a positivo.`); noticia(G, 'La caja quedó en descubierto.', 'malo'); } else G.rojo = 0;
+  for (const p of G.prestamos) { const c = cuota(G, p); egreso(G, 'intereses', c.interes); mover(G, 'fin', -c.capital); p.saldo = r2(p.saldo - c.capital); p.restan--; } G.prestamos = G.prestamos.filter(p => p.restan > 0 && p.saldo > 0);
+  if (G.caja < 0) { egreso(G, 'intereses', -G.caja * .012 * esc(G)); G.rojo++; avisos.push(`La caja quedó en descubierto. Tenés ${Math.max(0, 3 - G.rojo)} ${3 - G.rojo === 1 ? 'fecha' : 'fechas'} para volver a positivo.`); noticia(G, 'La caja quedó en descubierto.', 'malo'); } else G.rojo = 0;
   // Rivales y pilotos
-  const E = EXIGENCIA[G.exig]; for (const e of G.equipos) if (e !== mi) { for (const a of ['aero', 'chasis', 'motor']) e.x[a] = r2(Math.min(118, e.x[a] + (.4 + .27 * e.fuerza) * E.rival * rinde(e.x[a]) * (.6 + .8 * az(G)))); e.x.fiab = r2(Math.min(92, e.x.fiab + .35 * az(G))); }
-  for (const p of Object.values(G.pilotos)) if (p.eq >= 0) { const ed = edad(G, p); if (p.nivel < p.pot) p.nivel = r2(p.nivel + (p.pot - p.nivel) * (.011 + (p.eq === G.mi ? .0025 * G.niveles.simu : .006))); else if (ed > 35) p.nivel = r2(p.nivel - .03 * (ed - 35)); }
-  if (G.fecha >= 7) for (const p of Object.values(G.pilotos)) if (p.eq >= 0 && p.eq !== G.mi && !p.firmo && p.hasta <= G.anio && az(G) < .13) { p.hasta = G.anio + 1 + (az(G) * 3 | 0); if (p.nivel > 82) noticia(G, `${p.n} renueva con ${G.equipos[p.eq].nombre}.`); }
+  const E = EXIGENCIA[G.exig]; for (const e of G.equipos) if (e !== mi) { for (const a of ['aero', 'chasis', 'motor']) e.x[a] = r2(Math.min(118, e.x[a] + (.4 + .27 * e.fuerza) * esc(G) * E.rival * rinde(e.x[a]) * (.6 + .8 * az(G)))); e.x.fiab = r2(Math.min(92, e.x.fiab + .35 * esc(G) * az(G))); }
+  for (const p of Object.values(G.pilotos)) if (p.eq >= 0) { const ed = edad(G, p); if (p.nivel < p.pot) p.nivel = r2(p.nivel + (p.pot - p.nivel) * (.011 + (p.eq === G.mi ? .0025 * G.niveles.simu : .006)) * esc(G)); else if (ed > 35) p.nivel = r2(p.nivel - .03 * esc(G) * (ed - 35)); }
+  if (G.fecha >= plazo(G, 7)) for (const p of Object.values(G.pilotos)) if (p.eq >= 0 && p.eq !== G.mi && !p.firmo && p.hasta <= G.anio && az(G) < .13 * esc(G)) { p.hasta = G.anio + 1 + (az(G) * 3 | 0); if (p.nivel > 82) noticia(G, `${p.n} renueva con ${G.equipos[p.eq].nombre}.`); }
   // Directorio
-  if (G.fecha >= 2) G.dir.conf = r2(G.dir.conf + lim((G.dir.pos - pos) * .9 + .4, -3.2, 2.6)); if (G.caja < 0) G.dir.conf -= 6; if (M.some(r => r.pos === 1 && !r.abandono)) G.dir.conf += 3; G.dir.conf = lim(r2(G.dir.conf), 0, 100);
+  if (G.fecha >= plazo(G, 2)) G.dir.conf = r2(G.dir.conf + lim((G.dir.pos - pos) * .9 + .4, -3.2, 2.6) * esc(G)); if (G.caja < 0) G.dir.conf -= 6; if (M.some(r => r.pos === 1 && !r.abandono)) G.dir.conf += 3 * esc(G); G.dir.conf = lim(r2(G.dir.conf), 0, 100);
   const cierre = ult ? cierreAnual(G, pos) : null;
-  G.libro.push({ anio: G.anio, fecha: G.fecha + 1, cir: cir.id, ...G.per, caja: G.caja }); const per = G.per; G.per = periodo(); if (G.libro.length > FECHAS * 6) G.libro = G.libro.filter(p => p.anio > G.anio - 5);
-  if (G.rojo >= 3) G.fin = 'quiebra'; else if (G.dir.conf <= 0 && G.fecha >= 5) G.fin = 'despido';
-  if (ult) { G.fase = 'cierre'; G.cierre = cierre; if (cierre.conf < 25 && !G.fin) G.fin = 'despido'; } else { G.fecha++; ofertas(G); if (G.fecha % 5 === 0) candidatos(G); }
+  G.libro.push({ anio: G.anio, fecha: G.fecha + 1, cir: cir.id, ...G.per, caja: G.caja }); const per = G.per; G.per = periodo(); if (G.libro.length > 144) G.libro = G.libro.filter(p => p.anio > G.anio - 5);
+  if (G.rojo >= 3) G.fin = 'quiebra'; else if (G.dir.conf <= 0 && G.fecha >= plazo(G, 5)) G.fin = 'despido';
+  if (ult) { G.fase = 'cierre'; G.cierre = cierre; if (cierre.conf < 25 && !G.fin) G.fin = 'despido'; } else { G.fecha++; ofertas(G); if (G.fecha % plazo(G, 5) === 0) candidatos(G); }
   return { avisos, per, pos, R };
 }
 function cierreAnual(G, pos) {
@@ -306,8 +356,21 @@ function cierreAnual(G, pos) {
 }
 
 // ---------- Cambio de temporada ----------
+/** Una partida de 15 fechas pasa a 24: lo pactado por año no cambia; lo pactado por carrera se reparte entre más carreras. */
+function alargar(G) {
+  const k = FECHAS / G.nf; G.nf = FECHAS; for (const b of G.bienes) b.vida = r2(b.vida * k);
+  for (const p of G.proyectos) { p.fechas = Math.round(p.fechas * k); p.hecho = Math.min(p.fechas - 1, r2(p.hecho * k)); } for (const o of G.obras) { o.fechas = Math.round(o.fechas * k); o.hecho = Math.min(o.fechas - 1, Math.round(o.hecho * k)); }
+  for (const p of G.prestamos) { p.cuotas = Math.round(p.cuotas * k); p.restan = Math.max(1, Math.ceil(p.saldo / (p.capital / p.cuotas) - .01)); } for (const s of G.patro) s.bono = r2(s.bono / k);
+  noticia(G, 'El calendario pasa de 15 a 24 fechas. Sueldos, premios y patrocinios anuales no cambian; los bonos por carrera se reparten entre las 24.');
+}
+/** Pone al día una partida guardada con una versión anterior. Devuelve null si no se puede usar. */
+export function migrar(G) {
+  if (!G || typeof G !== 'object' || ![1, 2].includes(G.v)) return null;
+  if (G.v === 1) { G.v = 2; G.nf = 15; for (const p of G.proyectos) { p.para = G.anio + (p.prox ? 1 : 0); delete p.prox; } G.manejo = manejo0(); G.guia = { h: {}, cerrada: true }; }
+  return G;
+}
 export function nuevaTemporada(G) {
-  const T = tablaE(G), n = G.equipos.length, mi = G.equipos[G.mi]; G.resAnt = r2(G.resAnt + resultadoAnio(G)); G.anio++; G.fecha = 0; G.fase = 'temporada'; G.cierre = null; G.castigo = G.castigoProx || 0; G.castigoProx = 0; G.carreras = [];
+  const T = tablaE(G), n = G.equipos.length, mi = G.equipos[G.mi]; G.resAnt = r2(G.resAnt + resultadoAnio(G)); if (G.nf !== FECHAS) alargar(G); G.anio++; G.fecha = 0; G.fase = 'temporada'; G.cierre = null; G.castigo = G.castigoProx || 0; G.castigoProx = 0; G.carreras = [];
   T.forEach((x, k) => { x.e.posAnt = k + 1; x.e.prest = r2(lim(x.e.prest * .6 + .4 * (n - 1 - k) / (n - 1), .05, 1)); });
   // Auto nuevo: se conserva parte de la ventaja; con reglamento nuevo, mucho menos
   const cambio = G.anio >= G.regla, keep = cambio ? .35 : .72, med = {}; for (const a of ['aero', 'chasis', 'motor']) med[a] = G.equipos.reduce((s, e) => s + e.x[a], 0) / n;

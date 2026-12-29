@@ -3,13 +3,14 @@ import { EQUIPOS, CIRCUITOS, GOMAS, PUNTOS, DIFICULTAD } from './data.js';
 import { TRAZADOS } from './circuits-data.js';
 import { crearPista, curvas } from './track.js';
 import { Auto, Carrera, vueltaSola, mejorGoma, esSeco } from './sim.js';
-import { crearMundo } from './world3d.js';
+import { crearMundo, esNoche } from './world3d.js';
 import { crearAuto } from './car3d.js';
 import { crearPost } from './efectos.js';
 import * as son from './audio.js';
 import * as ges from './gestion.js';
 import { crearOficina } from './oficina.js';
 import { crearMuro, CAMARAS } from './muro.js';
+import { crearCopia } from './partida.js';
 
 const $ = s => document.querySelector(s), menu = $('#menu'), hud = $('#hud'), capa = $('#capa'), ofi = $('#oficina'), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mod = (a, n) => ((a % n) + n) % n, ang = a => Math.atan2(Math.sin(a), Math.cos(a)), lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -18,10 +19,13 @@ const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const tactil = matchMedia('(pointer:coarse)').matches;
 
 // ---------- Estado ----------
-const cfg = Object.assign({ eq: 5, pi: 1, cir: 0, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true, traccion: true, grafica: 'auto', cartel: true, tabla: 'cerca', gEq: 5, exig: 'media', gVueltas: 10, mia: { nombre: 'Escudería propia', c1: '#1f2a44', c2: '#f2c230', c3: '#ffffff' } }, leer('gp26-opciones'));
-if (!EQUIPOS[cfg.eq]) cfg.eq = 0; if (!CIRCUITOS[cfg.cir]) cfg.cir = 0;
-let G = leer('gp26-gestion'); if (G?.v !== ges.VERSION) G = null; // partida del modo carrera
-let camp = leer('gp26-campeonato'), paso = 0, ses = null, estado = 'menu', camara = 0;
+const ORIG = ['suzuka', 'monaco', 'monza', 'interlagos', 'vegas'], CALENDARIOS = { 5: ORIG, 12: ['melbourne', 'suzuka', 'bahrein', 'monaco', 'barcelona', 'silverstone', 'spa', 'monza', 'singapur', 'austin', 'interlagos', 'yas'], 24: CIRCUITOS.map(c => c.id) };
+const cfg = Object.assign({ eq: 5, pi: 1, cir: 'suzuka', fechas: 5, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true, traccion: true, grafica: 'auto', cartel: true, tabla: 'cerca', gEq: 5, exig: 'media', gVueltas: 10, mia: { nombre: 'Escudería propia', c1: '#1f2a44', c2: '#f2c230', c3: '#ffffff' } }, leer('gp26-opciones'));
+if (!EQUIPOS[cfg.eq]) cfg.eq = 0; if (typeof cfg.cir === 'number') cfg.cir = ORIG[cfg.cir]; // antes se guardaba el orden de los cinco primeros circuitos
+const circ = id => CIRCUITOS.find(c => c.id === id); if (!circ(cfg.cir)) cfg.cir = 'suzuka';
+let G = ges.migrar(leer('gp26-gestion')); // partida del modo carrera; las de versiones anteriores se ponen al día
+let camp = leer('gp26-campeonato'); if (camp && !camp.cal) camp.cal = ORIG;
+let paso = 0, ses = null, estado = 'menu', camara = 0;
 
 // ---------- Render ----------
 const ren = new THREE.WebGLRenderer({ canvas: $('#lienzo'), antialias: true, powerPreference: 'high-performance' });
@@ -29,7 +33,7 @@ ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1; ren.
 let prMax = Math.min(devicePixelRatio || 1, tactil ? 1.6 : 2), pr = prMax; ren.setPixelRatio(pr);
 // nivel 2: posproceso y sombras; 1: solo sombras; 0: liviano. En automático baja solo si la placa no alcanza.
 let nivel = 0; const post = crearPost(ren), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, elegirNivel = () => cfg.grafica === 'alta' ? 2 : cfg.grafica === 'baja' ? 0 : tactil ? 0 : Math.min(2, leer('gp26-nivel') ?? 2);
-function pintar(E, vel = 0) { const no = ses?.c.ambiente === 'noche'; ren.toneMappingExposure = no ? 1.15 : 1.02; if (nivel === 2) post.render(E, cam, quieto ? 0 : vel, no ? .55 : .3, no ? 1 : 1.6); else ren.render(E, cam); }
+function pintar(E, vel = 0) { const no = !!ses && esNoche(ses.c); ren.toneMappingExposure = no ? 1.15 : 1.02; if (nivel === 2) post.render(E, cam, quieto ? 0 : vel, no ? .55 : .3, no ? 1 : 1.6); else ren.render(E, cam); }
 const cam = new THREE.PerspectiveCamera(62, 1, .3, 5200);
 const medir = () => { ren.setSize(innerWidth, innerHeight, false); }; addEventListener('resize', medir); medir();
 
@@ -48,14 +52,15 @@ function exhibir() {
 // ---------- Menú ----------
 const silueta = id => { const p = TRAZADOS[id], xs = p.map(q => q[0]), ys = p.map(q => -q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, s = Math.min(94 / w, 68 / h); return `<svg viewBox="0 0 104 78" aria-hidden="true"><path style="stroke-width:3" d="M${p.map(q => `${((q[0] - x0) * s + (104 - w * s) / 2).toFixed(1)} ${((-q[1] - y0) * s + (78 - h * s) / 2).toFixed(1)}`).join('L')}Z"/></svg>`; };
 const seg = (campo, ops) => `<div class="seg">${ops.map(([v, t]) => `<button type="button" data-c="${campo}" data-v='${JSON.stringify(v)}' aria-pressed="${cfg[campo] === v}">${t}</button>`).join('')}</div>`;
+const segAyudas = () => `<h3>Ayudas de manejo</h3><div class="seg">${[['freno', 'Freno'], ['direccion', 'Dirección'], ['acelerador', 'Acelerador'], ['traccion', 'Tracción y ABS'], ['linea', 'Trazada']].map(([k, t]) => `<button type="button" data-c="${k}" data-v="${!cfg[k]}" aria-pressed="${cfg[k]}">${t}</button>`).join('')}</div><p class="nota">Freno: frena solo antes de las curvas. Dirección: acompaña el giro. Acelerador: siempre a fondo. Tracción y ABS: evita que las ruedas patinen o se bloqueen. Trazada: la dibuja en la pista.</p>`;
 function menuGestion() {
   const m = cfg.mia, modos = seg('modo', [['rapida', 'Carrera rápida'], ['campeonato', 'Campeonato'], ['gestion', 'Modo carrera']]);
-  if (G) { const e = G.equipos[G.mi]; return `<h3>Modo</h3>${modos}<h3>Tu carrera en curso</h3><p>Dirigís <strong>${esc(e.nombre)}</strong>. Temporada ${G.anio}, fecha ${Math.min(ges.FECHAS, G.fecha + 1)} de ${ges.FECHAS}. Caja: US$ ${G.caja.toLocaleString('es-AR', { maximumFractionDigits: 1 })} M.</p><p class="nota">Se guarda sola en este navegador después de cada decisión.</p><p class="nota"><button type="button" class="sec" id="gnueva">Empezar otra</button></p>`; }
-  return `<h3>Modo</h3>${modos}<p class="nota">Dirigís una escudería durante varias temporadas de ${ges.FECHAS} fechas: desarrollás el auto, contratás pilotos y patrocinadores, y cuidás las cuentas. Las carreras las corren tus pilotos y vos das las órdenes desde el muro.</p>
+  if (G) { const e = G.equipos[G.mi]; return `<h3>Modo</h3>${modos}<h3>Tu carrera en curso</h3><p>Dirigís <strong>${esc(e.nombre)}</strong>. Temporada ${G.anio}, fecha ${Math.min(G.nf, G.fecha + 1)} de ${G.nf}. Caja: US$ ${G.caja.toLocaleString('es-AR', { maximumFractionDigits: 1 })} M.</p><p class="nota">Se guarda sola en este navegador después de cada decisión.</p><p class="nota"><button type="button" class="sec" id="gcopia">Copia de la partida</button> <button type="button" class="sec" id="gnueva">Empezar otra</button></p>`; }
+  return `<h3>Modo</h3>${modos}<p class="nota">Dirigís una escudería durante varias temporadas de ${ges.FECHAS} fechas: desarrollás el auto, contratás pilotos y patrocinadores, y cuidás las cuentas. En cada fecha elegís si manejás uno de tus autos, si dirigís la carrera desde el muro o si vas directo al resultado.</p><p class="nota"><button type="button" class="sec" id="gcopia">Cargar una copia</button></p>
       <h3>Escudería</h3><div class="eqs">${EQUIPOS.map((q, i) => `<button type="button" data-c="gEq" data-v="${i}" aria-pressed="${i === cfg.gEq}"><i style="background:${q.color}"></i>${q.nombre}</button>`).join('')}<button type="button" data-c="gEq" data-v="-1" aria-pressed="${cfg.gEq < 0}"><i style="background:linear-gradient(${m.c1} 50%,${m.c2} 50%)"></i>Crear la mía</button></div>
       ${cfg.gEq < 0 ? `<div class="mia"><label>Nombre<input type="text" maxlength="18" data-mia="nombre" value="${esc(m.nombre)}"></label>${[['c1', 'Color principal'], ['c2', 'Secundario'], ['c3', 'Detalles']].map(([k, t]) => `<label>${t}<input type="color" data-mia="${k}" value="${m[k]}"></label>`).join('')}</div><p class="nota">Entrás como equipo número 12, con el auto más lento, dos pilotos poco conocidos y US$ 110 M de capital. Los pilotos se cambian en la oficina.</p>` : ''}
       <h3>Exigencia</h3>${seg('exig', Object.entries(ges.EXIGENCIA).map(([k, v]) => [k, v.n]))}<p class="nota">Cambia la caja inicial, cuánto mejoran los rivales y qué te pide el directorio.</p>
-      <h3>Vueltas por Gran Premio</h3>${seg('gVueltas', [[6, '6'], [10, '10'], [15, '15']])}<p class="nota">En la carrera podés acelerar el tiempo hasta 16 veces o saltear al resultado.</p>
+      <h3>Vueltas por Gran Premio</h3>${seg('gVueltas', [[6, '6'], [10, '10'], [15, '15']])}<p class="nota">Desde el muro podés acelerar el tiempo hasta 16 veces.</p>
       <h3>Gráficos</h3>${seg('grafica', [['auto', 'Automático'], ['alta', 'Alta'], ['baja', 'Baja']])}`;
 }
 function pintarMenu() {
@@ -63,17 +68,17 @@ function pintarMenu() {
   const ge = cfg.modo === 'gestion'; if (ge) paso = 0;
   const cont = [
     () => ge ? menuGestion() : `<h3>Modo</h3>${seg('modo', [['rapida', 'Carrera rápida'], ['campeonato', 'Campeonato'], ['gestion', 'Modo carrera']])}
-      ${ch && camp ? `<p class="nota">Tenés un campeonato en curso con ${EQUIPOS[camp.eq].nombre}: ronda ${camp.ronda + 1} de 5. <button type="button" class="sec" id="seguir">Continuar</button></p>` : ''}
+      ${ch && camp ? `<p class="nota">Tenés un campeonato en curso con ${EQUIPOS[camp.eq].nombre}: fecha ${camp.ronda + 1} de ${camp.cal.length}. <button type="button" class="sec" id="seguir">Continuar</button></p>` : ''}
       <h3>Equipo</h3><div class="eqs">${EQUIPOS.map((q, i) => `<button type="button" data-c="eq" data-v="${i}" aria-pressed="${i === cfg.eq}"><i style="background:${q.color}"></i>${q.nombre}</button>`).join('')}</div>
       <h3>Piloto</h3><div class="seg pil">${e.pilotos.map((p, i) => `<button type="button" data-c="pi" data-v="${i}" aria-pressed="${i === cfg.pi}"><b>${p.num}</b>${p.n}</button>`).join('')}</div>
       <div class="fic"><span>Motor</span><div><i style="width:${lim((e.motor - .93) / .07, .05, 1) * 100}%"></i></div><span>Carga aerodinámica</span><div><i style="width:${lim((e.carga - .86) / .14, .05, 1) * 100}%"></i></div></div>`,
-    () => `<h3>${ch ? 'Calendario: se corren los cinco' : 'Circuito'}</h3><div class="cirs">${CIRCUITOS.map((c, i) => `<button type="button" data-c="cir" data-v="${i}" ${ch ? '' : `aria-pressed="${i === cfg.cir}"`}>${silueta(c.id)}<div><strong>${ch ? i + 1 + '. ' : ''}${c.nombre}</strong><span>${(c.largo / 1000).toLocaleString('es-AR', { minimumFractionDigits: 3 })} km, ${c.curvas} curvas. ${c.nota}</span></div></button>`).join('')}</div>`,
+    () => `${ch ? `<h3>Fechas del campeonato</h3>${seg('fechas', [[5, '5'], [12, '12'], [24, '24']])}<h3>Calendario</h3>` : '<h3>Circuito</h3>'}<div class="cirs">${(ch ? CALENDARIOS[cfg.fechas].map(circ) : CIRCUITOS).map((c, i) => `<button type="button" data-c="cir" data-v='"${c.id}"' ${ch ? '' : `aria-pressed="${c.id === cfg.cir}"`}>${silueta(c.id)}<div><strong>${ch ? i + 1 + '. ' : ''}${c.nombre}</strong><span>${(c.largo / 1000).toLocaleString('es-AR', { minimumFractionDigits: 3 })} km, ${c.curvas} curvas. ${c.nota}</span></div></button>`).join('')}</div>`,
     () => `<h3>Vueltas</h3>${seg('vueltas', [[3, '3'], [5, '5'], [8, '8'], [12, '12']])}<p class="nota">Con 5 o más en seco hay que usar dos compuestos, así que se para en boxes al menos una vez.</p>
       <h3>Dificultad de los rivales</h3>${seg('dif', Object.entries(DIFICULTAD).map(([k, v]) => [k, v.nombre]))}
       <h3>Clima</h3>${seg('clima', [['azar', 'Al azar'], ['seco', 'Seco'], ['variable', 'Variable'], ['lluvia', 'Lluvia']])}
       ${ch ? '' : `<h3>Puesto de largada</h3>${seg('largada', [['clasificar', 'Clasificar'], ['auto', 'Según el auto'], ['ultimo', 'Último']])}`}
       <h3>Daños</h3>${seg('danos', [[true, 'Sí'], [false, 'No']])}
-      <h3>Ayudas de manejo</h3><div class="seg">${[['freno', 'Freno'], ['direccion', 'Dirección'], ['acelerador', 'Acelerador'], ['traccion', 'Tracción y ABS'], ['linea', 'Trazada']].map(([k, t]) => `<button type="button" data-c="${k}" data-v="${!cfg[k]}" aria-pressed="${cfg[k]}">${t}</button>`).join('')}</div><p class="nota">Freno: frena solo antes de las curvas. Dirección: acompaña el giro. Acelerador: siempre a fondo. Tracción y ABS: evita que las ruedas patinen o se bloqueen. Trazada: la dibuja en la pista.</p>
+      ${segAyudas()}
       <h3>Gráficos</h3>${seg('grafica', [['auto', 'Automático'], ['alta', 'Alta'], ['baja', 'Baja']])}<p class="nota">Alta suma sombras, reflejos, pasto tupido y más público. Automático baja la calidad si el equipo no llega.</p>
       <h3>Tabla de posiciones</h3>${seg('tabla', [['cerca', 'Solo los cercanos'], ['todos', 'Todos']])}
       <h3>Cartel de la próxima curva</h3>${seg('cartel', [[true, 'Sí'], [false, 'No']])}`,
@@ -91,7 +96,8 @@ menu.addEventListener('click', ev => {
   else if (b.id === 'atras') { paso--; pintarMenu(); menu.querySelector('.cuerpo').scrollTop = 0; }
   else if (b.id === 'ayuda') controles(() => { capa.hidden = true; });
   else if (b.id === 'seguir') evento();
-  else if (b.id === 'gnueva') hoja('¿Empezar otra carrera?', 'Se borra la partida actual con toda su historia.', [['Borrar y empezar otra', () => { capa.hidden = true; borrarGestion(); }], ['Volver', () => { capa.hidden = true; }]]);
+  else if (b.id === 'gcopia') copia.abrir();
+  else if (b.id === 'gnueva') hoja('¿Empezar otra carrera?', '<p>Tu partida actual queda como partida anterior. Podés volver a ella desde «Cargar una copia», mientras no la reemplace otra.</p>', [['Empezar otra', () => { capa.hidden = true; guardar('gp26-anterior', G); borrarGestion(); }], ['Volver', () => { capa.hidden = true; }]]);
   else if (b.id === 'sig' && cfg.modo === 'gestion') {
     if (!G) { const m = miEquipo(); G = ges.crear({ eq: cfg.gEq < 0 ? null : cfg.gEq, propia: { ...m, nombre: m.nombre.trim() || 'Escudería propia' }, exigencia: cfg.exig, vueltas: cfg.gVueltas }); guardar('gp26-gestion', G); oficina.ir('resumen'); }
     abrirOficina();
@@ -99,8 +105,8 @@ menu.addEventListener('click', ev => {
   else if (b.id === 'sig') {
     if (paso < 2) { paso++; pintarMenu(); menu.querySelector('.cuerpo').scrollTop = 0; return; }
     if (cfg.modo === 'campeonato') {
-      const nuevo = () => { camp = { eq: cfg.eq, pi: cfg.pi, ronda: 0, pts: {}, vueltas: cfg.vueltas, dif: cfg.dif }; guardar('gp26-campeonato', camp); evento(); };
-      if (camp) hoja('¿Empezar de nuevo?', `Se borra el campeonato en curso (ronda ${camp.ronda + 1} de 5).`, [['Empezar de nuevo', nuevo], ['Volver', () => { capa.hidden = true; }]]); else nuevo();
+      const nuevo = () => { camp = { eq: cfg.eq, pi: cfg.pi, cal: CALENDARIOS[cfg.fechas], ronda: 0, pts: {}, vueltas: cfg.vueltas, dif: cfg.dif }; guardar('gp26-campeonato', camp); evento(); };
+      if (camp) hoja('¿Empezar de nuevo?', `Se borra el campeonato en curso (fecha ${camp.ronda + 1} de ${camp.cal.length}).`, [['Empezar de nuevo', nuevo], ['Volver', () => { capa.hidden = true; }]]); else nuevo();
     } else evento();
   }
 });
@@ -119,7 +125,7 @@ function controles(volver) {
 // ---------- Fin de semana: clasificación -> carrera -> resultados ----------
 const esperar = () => new Promise(r => setTimeout(r, 40));
 async function evento() {
-  const ch = cfg.modo === 'campeonato', o = ch ? camp : cfg, c = CIRCUITOS[ch ? camp.ronda : cfg.cir];
+  const ch = cfg.modo === 'campeonato', o = ch ? camp : cfg, c = circ(ch ? camp.cal[camp.ronda] : cfg.cir);
   if (ch) { cfg.eq = camp.eq; cfg.pi = camp.pi; exhibir(); }
   hoja(c.gp, 'Preparando el circuito…', [], c.lugar); await esperar();
   let clima = cfg.clima; if (clima === 'azar') clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco';
@@ -133,17 +139,17 @@ async function evento() {
     armarMundo(); hoja('Clasificación', `<p>Tenés dos vueltas lanzadas. La mejor define tu puesto de largada. Salirte de la pista con ventaja anula la vuelta.</p><p class="nota">El auto ya viene rodando: tomá la última parte del circuito para llegar rápido a la meta.</p>`, [['Salir a pista', clasificar], ['Saltear', () => { ses.tq.set(yo().piloto.num, vueltaSola(P, yo().equipo, yo().piloto, op, ses.aguaQ)); previa(); }], ['Menú', alMenu]], `${c.gp}. ${ses.aguaQ ? 'Pista mojada' : 'Pista seca'}`);
   } else { armarMundo(); previa(); }
 }
-const yo = () => ses.gest ? ses.foco : ses.autos.find(a => a.jugador);
+const yo = () => ses.muro ? ses.foco : ses.autos.find(a => a.jugador);
 const ayudas = () => ({ freno: cfg.freno, direccion: cfg.direccion, acelerador: cfg.acelerador, traccion: cfg.traccion });
 function armarMundo() {
   nivel = elegirNivel(); ses.mundo = crearMundo(ses.P, ses.mapa, ren, { lluvia: ses.clima === 'lluvia', bajo: !nivel, trazada: cfg.linea }); ses.mundo.escena.userData.garajes(ses.equipos || EQUIPOS);
   ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
 }
 function nuevosAutos() { // autos limpios que conservan su modelo 3D
-  const v = ses.autos, m3 = new Map(); ses.autos = v.map(a => { const b = new Auto(a.equipo, a.piloto, a.ei); b.jugador = a.jugador; m3.set(b, ses.m3.get(a)); return b; }); ses.m3 = m3;
+  const v = ses.autos, m3 = new Map(); ses.autos = v.map(a => { const b = new Auto(a.equipo, a.piloto, a.ei); b.jugador = a.jugador; b.mio = a.mio; m3.set(b, ses.m3.get(a)); return b; }); ses.m3 = m3;
 }
 function clasificar() {
-  nuevosAutos(); const a = yo(); a.riel = false; a.goma = ses.aguaQ ? mejorGoma(ses.aguaQ) : 'blando';
+  ofi.hidden = true;   nuevosAutos(); const a = yo(); a.riel = false; a.goma = ses.aguaQ ? mejorGoma(ses.aguaQ) : 'blando';
   ses.car = new Carrera(ses.P, [a], { vueltas: 2, dificultad: ses.dif, clima: 'seco', danos: false, modo: 'clasificacion', ayudas: ayudas() }); ses.car.agua = ses.car.lluvia = ses.aguaQ;
   ses.car.lanzada(a, Math.min(700, ses.P.L * .16), 60); ses.tipo = 'q'; correr(); avisar('Vuelta de aproximación');
 }
@@ -164,46 +170,67 @@ function largar() {
   const ju = yo(); ju.riel = false; ju.sigGoma = esSeco(ju.goma) ? (ju.goma === 'medio' ? 'duro' : 'medio') : 'inter';
   ses.car = new Carrera(ses.P, ses.autos, { vueltas: ses.vueltas, dificultad: ses.dif, clima: ses.clima, danos: cfg.danos, modo: 'carrera', ayudas: ayudas() }); ses.car.grilla(ses.ord); ses.tipo = 'r'; correr();
 }
-function correr() { capa.hidden = true; hud.hidden = false; hud.classList.toggle('gest', !!ses.gest); $('#muro').hidden = !ses.gest; $('#curva').hidden = true; $('#tactil').hidden = !tactil || !!ses.gest; hud.classList.toggle('tac', tactil); estado = 'pista'; acum = 0; ult = 0; ses.fin = 0; ses.camR = null; ses.mundo.guia.visible = cfg.linea && !ses.gest; for (const [a, g] of ses.m3) { g.visible = ses.car.autos.includes(a); g.goma(GOMAS[a.goma].color); } if (!ses.gest) pintarGomas(); $('#pbox').hidden = ses.tipo === 'q' || !!ses.gest; $('#semaforo').hidden = ses.tipo === 'q'; document.activeElement?.blur(); Object.keys(tec).forEach(k => tec[k] = false); }
-function finClasif() { ses.tq.set(yo().piloto.num, yo().mejor || 0); previa(); }
+function correr() { capa.hidden = true; hud.hidden = false; hud.classList.toggle('gest', !!ses.muro); $('#muro').hidden = !ses.muro; $('#curva').hidden = true; $('#tactil').hidden = !tactil || !!ses.muro; hud.classList.toggle('tac', tactil); estado = 'pista'; acum = 0; ult = 0; ses.fin = 0; ses.camR = null; ses.mundo.guia.visible = cfg.linea && !ses.muro; for (const [a, g] of ses.m3) { g.visible = ses.car.autos.includes(a); g.goma(GOMAS[a.goma].color); } if (!ses.muro) pintarGomas(); $('#pbox').hidden = ses.tipo === 'q' || !!ses.muro; $('#semaforo').hidden = ses.tipo === 'q'; document.activeElement?.blur(); Object.keys(tec).forEach(k => tec[k] = false); }
+function finClasif() { ses.tq.set(yo().piloto.num, yo().mejor || 0); if (ses.gest) { ses.qHecha = true; hud.hidden = true; son.silencio(); estrategia(); } else previa(); }
 function resultados() {
   estado = 'espera'; hud.hidden = true; son.silencio(); ses.car.completar(); const r = ses.car.resultado(), g = r[0], ju = yo(), pos = r.findIndex(x => x.a === ju) + 1;
   const pts = r.map((x, i) => x.a.abandono ? 0 : PUNTOS[i] || 0);
-  if (ses.ch) { r.forEach((x, i) => { camp.pts[x.a.piloto.num] = (camp.pts[x.a.piloto.num] || 0) + pts[i]; }); (camp.pod ||= []).push(r[0].a.piloto.n); camp.ronda++; guardar('gp26-campeonato', camp.ronda >= 5 ? null : camp); }
+  if (ses.ch) { r.forEach((x, i) => { camp.pts[x.a.piloto.num] = (camp.pts[x.a.piloto.num] || 0) + pts[i]; }); (camp.pod ||= []).push(r[0].a.piloto.n); camp.ronda++; guardar('gp26-campeonato', camp.ronda >= camp.cal.length ? null : camp); }
   const filas = r.map((x, i) => `<tr class="${x.a === ju ? 'yo' : ''}"><td>${x.a.abandono ? 'AB' : i + 1}</td><td><span class="pt" style="background:${x.a.equipo.color}"></span>${x.a.piloto.n}</td><td class="op">${x.a.equipo.nombre}</td><td>${x.a.abandono ? 'Abandono' : x.vueltas < g.vueltas ? `+${g.vueltas - x.vueltas} v.` : i ? `+${(x.t - g.t).toFixed(3)}` : fT(x.t)}${x.a.sancion ? ` (${x.a.sancion} s)` : ''}</td><td>${pts[i] || ''}</td></tr>`).join('');
   hoja(ju.abandono ? 'Abandonaste' : pos === 1 ? '¡Ganaste!' : pos <= 3 ? `¡Podio! ${pos}.º puesto` : `Terminaste ${pos}.º`, `<table><tr><th></th><th>Piloto</th><th class="op">Equipo</th><th>Tiempo</th><th>Pts</th></tr>${filas}</table><p class="nota">Vuelta rápida: ${ses.car.mejorV ? `${ses.car.mejorV.a.piloto.n}, ${fT(ses.car.mejorV.t)}` : '–'}. Entre paréntesis, los segundos de sanción incluidos.</p>`,
     ses.ch ? [['Ver campeonato', tabla]] : [['Correr de nuevo', () => { ses.tq = cfg.largada === 'clasificar' ? ses.tq : null; previa(); }], ['Menú', alMenu]], ses.c.gp);
 }
 function tabla() {
-  const L = EQUIPOS.flatMap(e => e.pilotos.map(p => ({ e, p, t: camp.pts[p.num] || 0 }))).sort((a, b) => b.t - a.t), ju = EQUIPOS[camp.eq].pilotos[camp.pi], fin = camp.ronda >= 5;
+  const L = EQUIPOS.flatMap(e => e.pilotos.map(p => ({ e, p, t: camp.pts[p.num] || 0 }))).sort((a, b) => b.t - a.t), ju = EQUIPOS[camp.eq].pilotos[camp.pi], fin = camp.ronda >= camp.cal.length;
   const C = EQUIPOS.map(e => ({ e, t: e.pilotos.reduce((s, p) => s + (camp.pts[p.num] || 0), 0) })).sort((a, b) => b.t - a.t), yoP = L.findIndex(x => x.p === ju) + 1;
   hoja(fin ? (yoP === 1 ? '¡Campeón del mundo!' : `Campeonato: ${yoP}.º puesto`) : 'Campeonato', `<div class="dos"><div><h3>Pilotos</h3><table>${L.map((x, i) => `<tr class="${x.p === ju ? 'yo' : ''}"><td>${i + 1}</td><td><span class="pt" style="background:${x.e.color}"></span>${x.p.n}</td><td>${x.t}</td></tr>`).join('')}</table></div><div><h3>Constructores</h3><table>${C.map((x, i) => `<tr class="${x.e === EQUIPOS[camp.eq] ? 'yo' : ''}"><td>${i + 1}</td><td><span class="pt" style="background:${x.e.color}"></span>${x.e.nombre}</td><td>${x.t}</td></tr>`).join('')}</table></div></div>`,
-    fin ? [['Volver al menú', () => { camp = null; alMenu(); }]] : [[`Ir a ${CIRCUITOS[camp.ronda].nombre}`, evento], ['Guardar y salir', alMenu]], fin ? 'Clasificación final' : `Después de ${camp.ronda} de 5 carreras`);
+    fin ? [['Volver al menú', () => { camp = null; alMenu(); }]] : [[`Ir a ${circ(camp.cal[camp.ronda]).nombre}`, evento], ['Guardar y salir', alMenu]], fin ? 'Clasificación final' : `Después de ${camp.ronda} de ${camp.cal.length} carreras`);
 }
 function cerrar() { if (ses?.mundo) ses.mundo.liberar(); ses = null; }
 
 // ---------- Modo carrera ----------
-const oficina = crearOficina({ caja: ofi, partida: () => G, guardar: () => guardar('gp26-gestion', G), hoja, cerrarHoja: () => { capa.hidden = true; }, correr: granPremio, menu: alMenu, borrar: () => { borrarGestion(); alMenu(); } });
+const oficina = crearOficina({ caja: ofi, partida: () => G, guardar: () => guardar('gp26-gestion', G), hoja, cerrarHoja: () => { capa.hidden = true; }, correr: granPremio, menu: alMenu, borrar: () => { borrarGestion(); alMenu(); }, copia: () => copia.abrir() });
+const copia = crearCopia({ hoja, cerrar: () => { capa.hidden = true; if (estado === 'oficina') oficina.pintar(); }, partida: () => G, anterior: () => ges.migrar(leer('gp26-anterior')), esc, alGuardar: () => { ges.marcarGuia(G, 'copia'); guardar('gp26-gestion', G); },
+  poner: N => { if (G) guardar('gp26-anterior', G); else try { localStorage.removeItem('gp26-anterior'); } catch { } G = N; guardar('gp26-gestion', G); cfg.modo = 'gestion'; guardar('gp26-opciones', cfg); oficina.ir('resumen'); abrirOficina(); } });
 const muro = crearMuro($('#muro'), { ses: () => ses, enfocar: a => { ses.foco = a; ses.camR = null; }, pausa, saltear: () => simularG() });
 function borrarGestion() { G = null; try { localStorage.removeItem('gp26-gestion'); } catch { } pintarMenu(); }
 function abrirOficina() { cerrar(); estado = 'oficina'; son.silencio(); hud.hidden = true; menu.hidden = true; capa.hidden = true; ofi.hidden = false; exhibir(); oficina.pintar(true); }
 async function granPremio() {
   const c = ges.circuito(G); hoja(c.gp, 'Clasificación en curso…', [], c.lugar); await esperar(); let mapa = null; try { const q = await fetch(`mapas/${c.id}.json`); if (q.ok) mapa = await q.json(); } catch { }
-  const P = crearPista(c, mapa), E = ges.equiposSim(G, c.id), clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco'; ses = { gest: true, P, mapa, c, clima, vueltas: G.vueltas, dif: 'dificil', equipos: E, vel: 1, cam: 'tv' }; autosG(); ses.tq = new Map(); ses.aguaQ = clima === 'lluvia' ? .85 : 0;
+  const P = crearPista(c, mapa), E = ges.equiposSim(G, c.id), clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco'; ses = { gest: true, maneja: -1, get muro() { return this.maneja < 0; }, P, mapa, c, clima, vueltas: G.vueltas, dif: 'dificil', equipos: E, vel: 1, cam: 'tv' }; autosG(); ses.tq = new Map(); ses.aguaQ = clima === 'lluvia' ? .85 : 0;
   for (const [i, a] of ses.autos.entries()) { ses.tq.set(a.piloto.num, vueltaSola(P, a.equipo, a.piloto, { dificultad: ses.dif }, ses.aguaQ)); if (i % 6 === 5) await esperar(); }
   const moj = clima === 'lluvia', v = G.vueltas; ses.est = [0, 1].map(j => ({ goma: moj ? 'lluvia' : 'medio', sig: moj ? 'inter' : 'duro', plan: moj ? 0 : Math.round(v * (j ? .55 : .45)) })); estrategia();
 }
-function autosG() { ses.autos = ses.equipos.flatMap((e, i) => e.pilotos.map(p => { const a = new Auto(e, p, i); a.mio = i === G.mi; return a; })); ses.ord = ses.tq && ses.autos.slice().sort((a, b) => ses.tq.get(a.piloto.num) - ses.tq.get(b.piloto.num)); ses.foco = ses.autos.find(a => a.mio); }
+function autosG() {
+  const m3 = ses.m3 && new Map([...ses.m3].map(([a, g]) => [a.piloto.num, g]));
+  ses.autos = ses.equipos.flatMap((e, i) => e.pilotos.map((p, j) => { const a = new Auto(e, p, i); a.mio = i === G.mi; a.jugador = a.mio && j === ses.maneja; return a; })); if (m3) ses.m3 = new Map(ses.autos.map(a => [a, m3.get(a.piloto.num)]));
+  const t = a => ses.tq.get(a.piloto.num) || 1e6; ses.ord = ses.tq && ses.autos.slice().sort((a, b) => t(a) - t(b)); ses.foco = ses.autos.find(a => a.mio);
+}
+/** Puesto que le corresponde al auto manejado, según el rendimiento de los autos y el nivel de los pilotos. */
+function puestoEsperado(a) { const f = q => (q.equipo.carga * .6 + q.equipo.motor * .4) * q.piloto.nivel; return ses.autos.filter(q => q !== a && f(q) > f(a)).length + 1; }
 function estrategia() {
-  estado = 'espera'; autosG(); const mios = ses.autos.filter(a => a.mio), go = (j, k) => `<div class="seg gom">${Object.entries(GOMAS).map(([q, g]) => `<button type="button" data-j="${j}" data-k="${k}" data-g="${q}" aria-pressed="${ses.est[j][k] === q}" style="border-bottom:6px solid ${g.color}">${g.nombre}</button>`).join('')}</div>`, fila = (a, i) => `<tr class="${a.mio ? 'yo' : ''}"><td>${i + 1}</td><td><span class="pt" style="background:${a.equipo.color}"></span>${esc(a.piloto.n)}</td><td>${fT(ses.tq.get(a.piloto.num))}</td></tr>`, m = Math.ceil(ses.ord.length / 2);
-  hoja('Estrategia', `<p>${{ seco: 'Pronóstico: seco. Tenés que usar dos compuestos distintos.', variable: 'Pronóstico inestable: el clima puede cambiar durante la carrera.', lluvia: 'Pista mojada: usá intermedios o lluvia.' }[ses.clima]}</p>${mios.map((a, j) => `<h3>${esc(a.piloto.n)}: larga ${ses.ord.indexOf(a) + 1}.º</h3><p class="nota">Goma de largada</p>${go(j, 'goma')}<div class="paradaG"><span>Parada en la vuelta <b>${ses.est[j].plan || '–'}</b></span><button type="button" class="sec ch" data-j="${j}" data-p="-1" aria-label="Una vuelta antes">−</button><button type="button" class="sec ch" data-j="${j}" data-p="1" aria-label="Una vuelta después">+</button></div><p class="nota">Goma para la parada</p>${go(j, 'sig')}`).join('')}<p class="nota">Blando: más rápido, dura media carrera. Duro: dura casi toda. Durante la carrera podés cambiar el plan.</p><h3>Grilla</h3><div class="dos"><table>${ses.ord.slice(0, m).map(fila).join('')}</table><table>${ses.ord.slice(m).map((a, i) => fila(a, i + m)).join('')}</table></div>`,
-    [['Ver la carrera', () => verG()], ['Saltear al resultado', () => simularG()], ['Oficina', abrirOficina]], `${ses.c.gp}. ${ses.vueltas} vueltas`);
-  capa.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const e = ses.est[b.dataset.j], top = capa.querySelector('.cuerpo').scrollTop; if (b.dataset.p) e.plan = lim((e.plan || 0) + +b.dataset.p, 0, ses.vueltas - 1); else e[b.dataset.k] = b.dataset.g; estrategia(); capa.querySelector('.cuerpo').scrollTop = top; });
+  estado = 'espera'; ses.car = null; autosG(); const mios = ses.autos.filter(a => a.mio), man = !ses.muro, ju = mios[ses.maneja], go = (j, k) => `<div class="seg gom">${Object.entries(GOMAS).map(([q, g]) => `<button type="button" data-j="${j}" data-k="${k}" data-g="${q}" aria-pressed="${ses.est[j][k] === q}" style="border-bottom:6px solid ${g.color}">${g.nombre}</button>`).join('')}</div>`, fila = (a, i) => `<tr class="${a.mio ? 'yo' : ''}"><td>${i + 1}</td><td><span class="pt" style="background:${a.equipo.color}"></span>${esc(a.piloto.n)}</td><td>${fT(ses.tq.get(a.piloto.num))}</td></tr>`, m = Math.ceil(ses.ord.length / 2), larga = a => `${esc(a.piloto.n)}: larga ${ses.ord.indexOf(a) + 1}.º`;
+  const cada = (a, j) => `<h3>${larga(a)}</h3><p class="nota">Goma de largada</p>${go(j, 'goma')}${man ? '' : `<div class="paradaG"><span>Parada en la vuelta <b>${ses.est[j].plan || '–'}</b></span><button type="button" class="sec ch" data-j="${j}" data-p="-1" aria-label="Una vuelta antes">−</button><button type="button" class="sec ch" data-j="${j}" data-p="1" aria-label="Una vuelta después">+</button></div>`}<p class="nota">Goma para la parada</p>${go(j, 'sig')}`;
+  hoja(man ? 'Antes de largar' : 'Estrategia', `<h3>¿Cómo corrés esta fecha?</h3><div class="seg">${[[-1, 'Dirigir desde el muro'], ...mios.map((a, j) => [j, `Manejar a ${esc(a.piloto.n)}`])].map(([v, t]) => `<button type="button" data-man="${v}" aria-pressed="${ses.maneja === v}">${t}</button>`).join('')}</div><p style="margin-top:12px">${{ seco: 'Pronóstico: seco. Tenés que usar dos compuestos distintos.', variable: 'Pronóstico inestable: el clima puede cambiar durante la carrera.', lluvia: 'Pista mojada: usá intermedios o lluvia.' }[ses.clima]}</p>
+    ${man ? `${cada(ju, ses.maneja)}<p class="nota">Para entrar a boxes apretás ${tactil ? 'el botón Boxes' : 'B'} en la vuelta que quieras. ${esc(mios[1 - ses.maneja].piloto.n)} larga ${ses.ord.indexOf(mios[1 - ses.maneja]) + 1}.º y corre en automático, con su propia estrategia.</p>${ses.qHecha ? '' : '<p class="nota">El puesto de largada sale de la clasificación simulada. Si preferís, corrés vos la clasificación: son dos vueltas y vale lo que hagas.</p><button type="button" class="sec" data-q>Manejar la clasificación</button>'}<h3>Nivel de los rivales: ${G.manejo.nivel} de 100</h3><p class="nota">Se ajusta después de cada carrera que manejás, comparando tu puesto con el que le corresponde al auto (hoy, ${puestoEsperado(ju)}.º).</p>${segAyudas()}<button type="button" class="sec" data-ctl>Ver controles</button>` : `${mios.map(cada).join('')}<p class="nota">Blando: más rápido, dura media carrera. Duro: dura casi toda. Durante la carrera podés cambiar el plan.</p>`}<h3>Grilla</h3><div class="dos"><table>${ses.ord.slice(0, m).map(fila).join('')}</table><table>${ses.ord.slice(m).map((a, i) => fila(a, i + m)).join('')}</table></div>`,
+    [[man ? 'Salir a correr' : 'Ver la carrera', () => verG()], ['Saltear al resultado', () => { ses.maneja = -1; autosG(); simularG(); }], ['Oficina', abrirOficina]], `${ses.c.gp}. ${ses.vueltas} vueltas`);
+  const otra = f => () => { const top = capa.querySelector('.cuerpo').scrollTop; f(); estrategia(); capa.querySelector('.cuerpo').scrollTop = top; };
+  capa.querySelectorAll('[data-j]').forEach(b => b.onclick = otra(() => { const e = ses.est[b.dataset.j]; if (b.dataset.p) e.plan = lim((e.plan || 0) + +b.dataset.p, 0, ses.vueltas - 1); else e[b.dataset.k] = b.dataset.g; }));
+  capa.querySelectorAll('[data-man]').forEach(b => b.onclick = otra(() => { ses.maneja = +b.dataset.man; })); capa.querySelectorAll('[data-c]').forEach(b => b.onclick = otra(() => { cfg[b.dataset.c] = JSON.parse(b.dataset.v); guardar('gp26-opciones', cfg); }));
+  const q = capa.querySelector('[data-q]'), k = capa.querySelector('[data-ctl]'); if (q) q.onclick = clasificarG; if (k) k.onclick = () => controles(estrategia);
+}
+async function clasificarG() { // los demás vuelven a clasificar con el nivel ajustado al usuario
+  hoja(ses.c.gp, 'Preparando el circuito…', [], ses.c.lugar); await esperar(); if (!ses.mundo) armarMundo(); const ritmo = ges.ritmoRival(G), ju = ses.autos.find(a => a.jugador);
+  for (const [i, a] of ses.autos.entries()) { if (a !== ju) ses.tq.set(a.piloto.num, vueltaSola(ses.P, a.equipo, a.piloto, { ritmo }, ses.aguaQ)); if (i % 6 === 5) await esperar(); } clasificar();
 }
 function prepararG() { // carrera nueva con la estrategia elegida
-  ses.car = new Carrera(ses.P, ses.autos, { vueltas: ses.vueltas, dificultad: ses.dif, clima: ses.clima, danos: true, modo: 'carrera' }); ses.autos.filter(a => a.mio).forEach((a, j) => { const e = ses.est[j]; Object.assign(a, { goma: e.goma, sigGoma: e.sig, plan: e.plan || null, usadas: new Set([e.goma]) }); }); ses.car.grilla(ses.ord); ses.tipo = 'r';
+  const ju = ses.muro ? null : ses.autos.find(a => a.jugador); ses.esp = ju && puestoEsperado(ju); if (ju) Object.assign(ju, { riel: false, goma: ses.est[ses.maneja].goma, sigGoma: ses.est[ses.maneja].sig });
+  ses.car = new Carrera(ses.P, ses.autos, { vueltas: ses.vueltas, dificultad: ses.dif, ritmo: ju ? ges.ritmoRival(G) : undefined, clima: ses.clima, danos: true, modo: 'carrera', ayudas: ayudas() });
+  if (!ju) ses.autos.filter(a => a.mio).forEach((a, j) => { const e = ses.est[j]; Object.assign(a, { goma: e.goma, sigGoma: e.sig, plan: e.plan || null, usadas: new Set([e.goma]) }); }); ses.car.grilla(ses.ord); ses.tipo = 'r';
 }
-async function verG() { hoja(ses.c.gp, 'Preparando el circuito…', [], ses.c.lugar); await esperar(); ofi.hidden = true; armarMundo(); prepararG(); muro.armar(); correr(); }
+async function verG() { hoja(ses.c.gp, 'Preparando el circuito…', [], ses.c.lugar); await esperar(); ofi.hidden = true; if (!ses.mundo) armarMundo(); prepararG(); if (ses.muro) muro.armar(); correr(); }
+/** Deja que el auto manejado termine solo. La carrera no cuenta para el nivel de los rivales. */
+function soltarG() { ses.car.soltarMando(yo()); ses.maneja = -1; simularG(); }
 async function simularG() {
   estado = 'espera'; son.silencio(); if (!ses.car) prepararG(); const c = ses.car, falta = () => c.autos.some(a => !a.fin && !a.abandono); hoja(ses.c.gp, '<p id="simt">Simulando la carrera…</p><span class="med"><i id="simb" style="width:0"></i></span>', []);
   for (let t = 0; t < 4500 && falta();) { const t0 = performance.now(); while (performance.now() - t0 < 60 && t < 4500 && falta()) { c.paso(1 / 30); c.eventos.length = 0; t += 1 / 30; } const v = lim((c.orden[0].vuelta + 1), 1, ses.vueltas); $('#simt').textContent = `Simulando la carrera: vuelta ${v} de ${ses.vueltas}`; $('#simb').style.width = `${lim(c.prog(c.orden.find(a => !a.abandono)) / (ses.P.L * ses.vueltas), 0, 1) * 100}%`; await new Promise(q => setTimeout(q, 0)); }
@@ -211,16 +238,18 @@ async function simularG() {
 }
 function resultadosG() {
   estado = 'espera'; hud.hidden = true; son.silencio(); ses.car.completar(2000); const r = ses.car.resultado(), g = r[0], c = ses.c, mv = ses.car.mejorV, M = x => `US$ ${x.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} M`, tot = o => Object.values(o).reduce((a, b) => a + b, 0);
-  const s = ges.cerrarFecha(G, r.map(x => ({ pid: x.a.piloto.pid, ei: x.a.ei, abandono: x.a.abandono, motivo: x.a.motivo, dano: x.a.golpes }))); guardar('gp26-gestion', G); const mios = s.R.filter(x => x.ei === G.mi), mej = Math.min(...mios.map(x => x.abandono ? 99 : x.pos));
+  const s = ges.cerrarFecha(G, r.map(x => ({ pid: x.a.piloto.pid, ei: x.a.ei, abandono: x.a.abandono, motivo: x.a.motivo, dano: Math.min(3, x.a.golpes) }))); const kj = ses.muro ? -1 : r.findIndex(x => x.a.jugador), ju = r[kj]?.a; let niv = '';
+  if (ju) { const d = ges.ajustarNivel(G, kj + 1, ses.esp, { abandono: ju.abandono, motivo: ju.motivo }); niv = `<p>${ju.abandono ? `Abandonaste${ju.motivo ? ` por una rotura (${ju.motivo})` : ''}` : `Terminaste ${kj + 1}.º`} con un auto para el ${ses.esp}.º puesto. Nivel de los rivales: ${d ? `${d > 0 ? 'sube' : 'baja'} de ${G.manejo.nivel - d} a ${G.manejo.nivel}` : `sigue en ${G.manejo.nivel}`}.</p>`; }
+  guardar('gp26-gestion', G); const mios = s.R.filter(x => x.ei === G.mi), mej = Math.min(...mios.map(x => x.abandono ? 99 : x.pos));
   const filas = r.map((x, i) => `<tr class="${x.a.mio ? 'yo' : ''}"><td>${x.a.abandono ? 'AB' : i + 1}</td><td><span class="pt" style="background:${x.a.equipo.color}"></span>${esc(x.a.piloto.n)}</td><td class="op">${esc(x.a.equipo.nombre)}</td><td>${x.a.abandono ? (x.a.motivo ? x.a.motivo[0].toUpperCase() + x.a.motivo.slice(1) : 'Daños') : x.vueltas < g.vueltas ? `+${g.vueltas - x.vueltas} v.` : i ? `+${(x.t - g.t).toFixed(3)}` : fT(x.t)}</td><td>${s.R[i].pts || ''}</td></tr>`).join('');
-  hoja(mej === 1 ? '¡Victoria!' : mej <= 3 ? `¡Podio! ${mej}.º puesto` : mej < 99 ? `Mejor resultado: ${mej}.º` : 'Doble abandono', `<h3>Cuentas de la fecha</h3><table class="num"><tr><td>Ingresos</td><td>${M(tot(s.per.ing))}</td></tr><tr><td>Egresos</td><td>${M(tot(s.per.egr))}</td></tr><tr class="tot"><td>Resultado</td><td>${M(ges.resultado(s.per))}</td></tr><tr><td>Caja</td><td>${M(G.caja)}</td></tr></table>${s.avisos.length ? `<ul class="lista">${s.avisos.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}<h3>Llegada</h3><table><tr><th></th><th>Piloto</th><th class="op">Equipo</th><th>Tiempo</th><th>Pts</th></tr>${filas}</table><p class="nota">Vuelta rápida: ${mv ? `${esc(mv.a.piloto.n)}, ${fT(mv.t)}` : '–'}. Quedaste ${s.pos}.º en constructores.</p>`, [['Volver a la oficina', () => { oficina.ir('resumen'); abrirOficina(); }]], c.gp);
+  hoja(mej === 1 ? '¡Victoria!' : mej <= 3 ? `¡Podio! ${mej}.º puesto` : mej < 99 ? `Mejor resultado: ${mej}.º` : 'Doble abandono', `${niv}<h3>Cuentas de la fecha</h3><table class="num"><tr><td>Ingresos</td><td>${M(tot(s.per.ing))}</td></tr><tr><td>Egresos</td><td>${M(tot(s.per.egr))}</td></tr><tr class="tot"><td>Resultado</td><td>${M(ges.resultado(s.per))}</td></tr><tr><td>Caja</td><td>${M(G.caja)}</td></tr></table>${s.avisos.length ? `<ul class="lista">${s.avisos.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul>` : ''}<h3>Llegada</h3><table><tr><th></th><th>Piloto</th><th class="op">Equipo</th><th>Tiempo</th><th>Pts</th></tr>${filas}</table><p class="nota">Vuelta rápida: ${mv ? `${esc(mv.a.piloto.n)}, ${fT(mv.t)}` : '–'}. Quedaste ${s.pos}.º en constructores.</p>`, [['Volver a la oficina', () => { oficina.ir('resumen'); abrirOficina(); }]], c.gp);
 }
 function alMenu() { cerrar(); ofi.hidden = true; estado = 'menu'; son.silencio(); hud.hidden = true; capa.hidden = true; menu.hidden = false; paso = 0; pintarMenu(); }
 function pausa() {
   if (estado !== 'pista') return; estado = 'pausa'; son.silencio();
   const seguir = () => { capa.hidden = true; estado = 'pista'; ult = 0; };
-  if (ses.gest) { hoja('Pausa', `<p>Carrera en ${ses.c.nombre}. Si volvés a la oficina ahora, la carrera se descarta y la fecha queda pendiente.</p>`, [['Seguir', seguir], ['Saltear al resultado', () => simularG()], ['Oficina', abrirOficina]]); return; }
-  const ver = () => hoja('Pausa', `<p>${ses.tipo === 'q' ? 'Clasificación' : 'Carrera'} en ${ses.c.nombre}.</p>`, [['Seguir', seguir], ['Controles', () => controles(ver)], ...(ses.tipo === 'q' ? [['Terminar clasificación', finClasif]] : []), ['Abandonar', alMenu]]); ver();
+  if (ses.muro) { hoja('Pausa', `<p>Carrera en ${ses.c.nombre}. Si volvés a la oficina ahora, la carrera se descarta y la fecha queda pendiente.</p>`, [['Seguir', seguir], ['Saltear al resultado', () => simularG()], ['Oficina', abrirOficina]]); return; }
+  const ver = () => hoja('Pausa', `<p>${ses.tipo === 'q' ? 'Clasificación' : 'Carrera'} en ${ses.c.nombre}.${ses.gest ? ` Si volvés a la oficina ahora, ${ses.tipo === 'q' ? 'la clasificación' : 'la carrera'} se descarta y la fecha queda pendiente.` : ''}</p>`, [['Seguir', seguir], ['Controles', () => controles(ver)], ...(ses.tipo === 'q' ? [['Terminar clasificación', finClasif]] : ses.gest ? [['Que termine solo', soltarG]] : []), ses.gest ? ['Oficina', abrirOficina] : ['Abandonar', alMenu]]); ver();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
 
@@ -228,7 +257,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pausa
 const tec = {}, toc = {}, MAPA = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'acel', KeyW: 'acel', ArrowDown: 'freno', KeyS: 'freno', Space: 'impulso', ShiftLeft: 'impulso', ShiftRight: 'impulso' };
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (estado === 'pista') pausa(); return; }
-  if (estado !== 'pista') return; if (ses.gest) { if (e.repeat) return; if (e.code === 'KeyC') { muro.camara(); muro.pintar(); } if (e.code === 'Space') { e.preventDefault(); pausa(); } if (e.code === 'KeyM') avisar(son.alternarMudo() ? 'Sonido apagado' : 'Sonido encendido'); return; } if (MAPA[e.code]) { tec[MAPA[e.code]] = true; e.preventDefault(); } if (e.repeat) return;
+  if (estado !== 'pista') return; if (ses.muro) { if (e.repeat) return; if (e.code === 'KeyC') { muro.camara(); muro.pintar(); } if (e.code === 'Space') { e.preventDefault(); pausa(); } if (e.code === 'KeyM') avisar(son.alternarMudo() ? 'Sonido apagado' : 'Sonido encendido'); return; } if (MAPA[e.code]) { tec[MAPA[e.code]] = true; e.preventDefault(); } if (e.repeat) return;
   if (e.code === 'KeyB' || e.code === 'KeyP') pedirBox(); if (e.code === 'KeyC') camara = (camara + 1) % 3; if (e.code === 'KeyR') ses.car.reponer(yo()); if (e.code === 'KeyM') avisar(son.alternarMudo() ? 'Sonido apagado' : 'Sonido encendido');
   const g = Object.keys(GOMAS)[+e.key - 1]; if (g) elegir(g);
 });
@@ -238,10 +267,10 @@ let antesPad = [];
 function mando() {
   const q = k => tec[k] || toc[k], m = { dir: (q('izq') ? 1 : 0) - (q('der') ? 1 : 0), acel: q('acel') ? 1 : 0, freno: q('freno') ? 1 : 0, impulso: q('impulso'), analogico: false };
   let p = null; try { p = [...(navigator.getGamepads?.() || [])].find(Boolean); } catch { }
-  if (p) { const x = p.axes[0] || 0, B = i => p.buttons[i]?.value || 0; if (Math.abs(x) > .08) { m.dir = -Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.4; m.analogico = true; } m.acel = Math.max(m.acel, B(7)); m.freno = Math.max(m.freno, B(6)); m.impulso ||= B(0) > .5; const f = i => B(i) > .5 && !antesPad[i]; if (f(2)) pedirBox(); if (f(3) && !ses.gest) camara = (camara + 1) % 3; if (f(9)) pausa(); antesPad = p.buttons.map(b => b.value > .5); }
+  if (p) { const x = p.axes[0] || 0, B = i => p.buttons[i]?.value || 0; if (Math.abs(x) > .08) { m.dir = -Math.sign(x) * ((Math.abs(x) - .08) / .92) ** 1.4; m.analogico = true; } m.acel = Math.max(m.acel, B(7)); m.freno = Math.max(m.freno, B(6)); m.impulso ||= B(0) > .5; const f = i => B(i) > .5 && !antesPad[i]; if (f(2)) pedirBox(); if (f(3) && !ses.muro) camara = (camara + 1) % 3; if (f(9)) pausa(); antesPad = p.buttons.map(b => b.value > .5); }
   return m;
 }
-function pedirBox() { const a = yo(); if (ses.gest || ses.tipo !== 'r' || a.box || a.fin || ses.car.fase !== 'carrera') return; a.pideBox = !a.pideBox; avisar(a.pideBox ? `Boxes en esta vuelta: ${GOMAS[a.sigGoma].nombre.toLowerCase()}` : 'Parada cancelada'); pintarGomas(); }
+function pedirBox() { const a = yo(); if (ses.muro || ses.tipo !== 'r' || a.box || a.fin || ses.car.fase !== 'carrera') return; a.pideBox = !a.pideBox; avisar(a.pideBox ? `Boxes en esta vuelta: ${GOMAS[a.sigGoma].nombre.toLowerCase()}` : 'Parada cancelada'); pintarGomas(); }
 function elegir(g) { if (ses.tipo !== 'r') return; yo().sigGoma = g; pintarGomas(); }
 function pintarGomas() { const a = yo(); $('#bbox').classList.toggle('on', a.pideBox || !!a.box); $('#gomas').innerHTML = Object.entries(GOMAS).map(([k, g]) => `<button type="button" data-g="${k}" class="${k === a.sigGoma ? 'on' : ''}" style="--c:${g.color}" aria-label="${g.nombre}">${g.letra}</button>`).join(''); }
 $('#bbox').onclick = e => { pedirBox(); e.currentTarget.blur(); }; $('#gomas').onclick = e => { const b = e.target.closest('[data-g]'); if (b) elegir(b.dataset.g); };
@@ -270,7 +299,7 @@ function pintarCartel(a) {
 }
 let tHud = 0;
 function marchas(a) { const v = a.v * 3.6, tope = [0, 85, 125, 165, 205, 245, 285, 318, 360]; let g = a.marcha || 1; while (g < 8 && v > tope[g]) g++; while (g > 1 && v < tope[g - 1] - 12) g--; const rpm = lim((v - tope[g - 1] * .72) / (tope[g] - tope[g - 1] * .72), 0, 1); a.rpm = g === 1 ? .15 + rpm * .85 : .35 + rpm * .65; return a.marcha = g; }
-$('#torre').addEventListener('pointerdown', e => { const d = e.target.closest('[data-n]'); if (d && ses?.gest) { ses.foco = ses.car.autos.find(b => b.piloto.num === +d.dataset.n); ses.camR = null; muro.pintar(); } });
+$('#torre').addEventListener('pointerdown', e => { const d = e.target.closest('[data-n]'); if (d && ses?.muro) { ses.foco = ses.car.autos.find(b => b.piloto.num === +d.dataset.n); ses.camR = null; muro.pintar(); } });
 function pintarHudG(dt) { // carrera vista desde el muro
   if (tAviso > 0 && (tAviso -= dt) <= 0) $('#aviso').className = ''; if ((tHud -= dt) > 0) return; tHud = .15; const c = ses.car, a = ses.foco, L = c.orden.find(b => !b.abandono) || a;
   $('#vueltaN').textContent = `Vuelta ${lim(L.vuelta + 1, 1, ses.vueltas)} de ${ses.vueltas}`; $('#tiempos').textContent = `En pantalla: ${a.piloto.n}, ${Math.round(a.v * 3.6)} km/h`; $('#clima').textContent = c.agua > .84 ? 'Muy mojada' : c.agua > .3 ? 'Mojada' : c.agua > .08 ? 'Húmeda' : '';
@@ -290,7 +319,7 @@ function pintarHud(dt) {
 }
 function pintarTorre(a, n) {
   const c = ses.car, T = $('#torre');
-  if (ses.tipo === 'r') { const o = c.orden, k = o.indexOf(a), i0 = lim(k - (n >> 1), 0, o.length - n), p0 = c.prog(o[0]); T.hidden = false; T.innerHTML = o.slice(Math.max(0, i0), Math.max(0, i0) + n).map((b, j) => { const dp = p0 - c.prog(b), t = dp / Math.max(b.v, 35); return `<div class="${ses.gest ? b.mio ? 'yo' : '' : b === a ? 'yo' : ''}" data-n="${b.piloto.num}"><span>${j + Math.max(0, i0) + 1}</span><i style="background:${b.equipo.color}"></i><span>${b.piloto.a}</span><s style="color:${(ses.gest ? b.mio : b === a) && GOMAS[b.goma].letra !== 'S' ? '#555' : GOMAS[b.goma].color}">${GOMAS[b.goma].letra}</s><em>${b.abandono ? 'AB' : b.box ? 'Box' : b.fin ? 'Fin' : b === o[0] ? 'Líder' : dp > ses.P.L ? `+${Math.floor(dp / ses.P.L)} v.` : '+' + t.toFixed(1)}</em></div>`; }).join(''); }
+  if (ses.tipo === 'r') { const o = c.orden, k = o.indexOf(a), i0 = lim(k - (n >> 1), 0, o.length - n), p0 = c.prog(o[0]); T.hidden = false; T.innerHTML = o.slice(Math.max(0, i0), Math.max(0, i0) + n).map((b, j) => { const dp = p0 - c.prog(b), t = dp / Math.max(b.v, 35); return `<div class="${ses.muro ? b.mio ? 'yo' : '' : b === a ? 'yo' : ''}" data-n="${b.piloto.num}"><span>${j + Math.max(0, i0) + 1}</span><i style="background:${b.equipo.color}"></i><span>${b.piloto.a}</span><s style="color:${(ses.muro ? b.mio : b === a) && GOMAS[b.goma].letra !== 'S' ? '#555' : GOMAS[b.goma].color}">${GOMAS[b.goma].letra}</s><em>${b.abandono ? 'AB' : b.box ? 'Box' : b.fin ? 'Fin' : b === o[0] ? 'Líder' : dp > ses.P.L ? `+${Math.floor(dp / ses.P.L)} v.` : '+' + t.toFixed(1)}</em></div>`; }).join(''); }
   else { const o = [...ses.tq].filter(q => q[1] && q[0] !== a.piloto.num).map(q => [ses.autos.find(b => b.piloto.num === q[0]), q[1]]); if (a.mejor) o.push([a, a.mejor]); o.sort((x, y) => x[1] - y[1]); const k = a.mejor ? o.findIndex(q => q[0] === a) : 0, i0 = lim(k - (n >> 1), 0, Math.max(0, o.length - n)); T.innerHTML = o.slice(i0, i0 + n).map(([b, t], j) => `<div class="${b === a ? 'yo' : ''}"><span>${i0 + j + 1}</span><i style="background:${b.equipo.color}"></i><span>${b.piloto.a}</span><s></s><em>${fT(t)}</em></div>`).join(''); }
   const g = $('#mapa').getContext('2d'); g.clearRect(0, 0, 300, 300); g.drawImage(mapaB, 0, 0); for (const b of c.orden.slice().reverse().sort((x, y) => x.jugador - y.jugador)) { if (b.abandono) continue; g.beginPath(); g.arc(...mE(b.x, b.y), b === a ? 11 : 7, 0, 7); g.fillStyle = b.equipo.color; g.fill(); g.lineWidth = b === a ? 5 : 2; g.strokeStyle = b === a ? '#ffd21f' : '#101316'; g.stroke(); }
 }
@@ -318,16 +347,16 @@ function cuadro(t) {
     ren.setViewport(r[0], A - r[1] - r[3], r[2], r[3]); ren.setScissor(r[0], A - r[1] - r[3], r[2], r[3]); ren.setScissorTest(true); ren.render(exh, cam); ren.setScissorTest(false); return;
   }
   if (!ses?.mundo) return;
-  if (estado === 'pista' && ses.gest) {
+  if (estado === 'pista' && ses.muro) {
     const h = ses.vel >= 4 ? 1 / 30 : H; ses.h = h; acum = Math.min(acum + dt * ses.vel, h * 40); while (acum >= h) { ses.car.paso(h); acum -= h; } eventos(); if (ses.foco.abandono && dt) { ses.quieto = (ses.quieto || 0) + dt; if (ses.quieto > 2) { ses.quieto = 0; ses.foco = ses.car.autos.find(a => a.mio && !a.abandono) || ses.car.orden[0]; ses.camR = null; } }
     if (ses.car.autos.every(a => !a.mio || a.fin || a.abandono)) { ses.fin += dt; if (ses.fin > 4) { simularG(); return; } }
     pintarHudG(dt); const a = ses.foco; marchas(a); if (ses.vel <= 2) son.motor(a.rpm || .2, a.acel, a.v, 0, ses.car.lluvia, a.marcha, a.vib); else son.silencio();
   } else if (estado === 'pista') {
     acum += dt; const m = mando(); while (acum >= H) { ses.car.paso(H, m); acum -= H; } eventos();
-    const a = yo(); if (a.fin || a.abandono) { ses.fin += dt; if (ses.fin > 3.2) { ses.tipo === 'q' ? finClasif() : resultados(); return; } }
+    const a = yo(); if (a.fin || a.abandono) { ses.fin += dt; if (ses.fin > 3.2) { ses.tipo === 'q' ? finClasif() : ses.gest ? simularG() : resultados(); return; } }
     pintarHud(dt); son.motor(a.rpm || .2, a.acel, a.v, a.box ? 0 : Math.max(a.derrape, a.bloqueo || a.patina ? .14 : 0), ses.car.lluvia, a.marcha, a.vib);
   }
-  if (ses.car) dibujar(estado === 'pista' ? dt * (ses.gest ? Math.min(ses.vel, 4) : 1) : 0, acum / (ses.h || H), dt); else vista(t);
+  if (ses.car) dibujar(estado === 'pista' ? dt * (ses.muro ? Math.min(ses.vel, 4) : 1) : 0, acum / (ses.h || H), dt); else vista(t);
 }
 function vista(t) { // sobrevuelo mientras se muestran las pantallas previas
   const P = ses.P, p = P.pos(P.L - 60 - 40 * Math.sin(t * .0001), 0), q = P.pos(P.L + 90, 0); marco(); cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(p.x, p.z + 9, -p.y); cam.lookAt(q.x, q.z, -q.y); ses.mundo.animar(.016, cam, { lluvia: ses.clima === 'lluvia' ? .85 : 0, agua: ses.clima === 'lluvia' ? .85 : 0 }, [], innerHeight * pr); pintar(ses.mundo.escena);
@@ -340,17 +369,17 @@ function dibujar(dt, f, real = dt) {
   for (const a of ses.car.autos) {
     const g = ses.m3.get(a), x = a.px + (a.x - a.px) * f, y = a.py + (a.y - a.py) * f, z = a.pz + (a.z - a.pz) * f, r = a.pr + ang(a.r - a.pr) * f, j = mod(a.i + 1, P.n), k = mod(a.i - 1, P.n);
     g.position.set(x, z, -y); const pe = Math.atan2(P.z[j] - P.z[k], 2 * P.ds) * Math.cos(r - P.rumbo[a.i]); const ac = a.ax || 0; a.cab = (a.cab || 0) + (lim(ac * .00035, -.017, .009) - (a.cab || 0)) * (1 - Math.exp(-dt * 9)); a.rol = (a.rol || 0) + (lim(a.giro * a.v * .0005, -.026, .026) - (a.rol || 0)) * (1 - Math.exp(-dt * 9));
-    g.rotation.set(a.rol, r, pe + a.cab); g.goma(GOMAS[a.goma].color); if (ses.gest) g.visible = !a.abandono; g.poner(a, dt, ses.car.agua); g.lejos(a !== ju && (a.x - ju.x) ** 2 + (a.y - ju.y) ** 2 > (nivel ? 2500 : 700));
+    g.rotation.set(a.rol, r, pe + a.cab); g.goma(GOMAS[a.goma].color); if (ses.gest) g.visible = !a.abandono || a.jugador; g.poner(a, dt, ses.car.agua); g.lejos(a !== ju && (a.x - ju.x) ** 2 + (a.y - ju.y) ** 2 > (nivel ? 2500 : 700));
     if (a === ju) { jx = x; jy = y; jz = z; jr = r; }
   }
   marco(); const v = ju.v, kv = lim(v / 90, 0, 1); ses.camR ??= jr; ses.camR += ang(jr - ses.camR) * (1 - Math.exp(-dt * 7)); ses.sac = (ses.sac || 0) * Math.exp(-dt * 6);
-  const s = ses.sac * .35 + kv * kv * .01 + (ju.vib ? .035 * Math.min(1, v / 40) : 0), sx = (Math.random() - .5) * s, sy = (Math.random() - .5) * s, vertical = innerHeight > innerWidth, cm = ses.gest ? { cerca: 0, bordo: 2, tv: 3, aire: 4 }[ses.cam] : camara;
+  const s = ses.sac * .35 + kv * kv * .01 + (ju.vib ? .035 * Math.min(1, v / 40) : 0), sx = (Math.random() - .5) * s, sy = (Math.random() - .5) * s, vertical = innerHeight > innerWidth, cm = ses.muro ? { cerca: 0, bordo: 2, tv: 3, aire: 4 }[ses.cam] : camara;
   if (cm === 3) { // cámaras fijas al borde de la pista, como en una transmisión
     const k = Math.floor(mod(ju.s, P.L) / 230), sP = Math.min(P.L - 5, k * 230 + 150), q = k % 2 ? 1 : 0, i = Math.floor(sP / P.ds) % P.n, p = P.pos(sP, (q ? -1 : 1) * (P.muro[q][i] - .8)); vA.set(p.x, p.z + 3.6, -p.y); vB.set(jx, jz + .7, -jy); const d = vA.distanceTo(vB); cam.fov = lim(2 * Math.atan((vertical ? 13 : 7.5) / d) * 57.3, 7, vertical ? 75 : 55);
   } else if (cm === 4) { ses.camR ??= jr; const c = Math.cos(ses.camR), q = Math.sin(ses.camR); vA.set(jx - c * 26, jz + 24, -(jy - q * 26)); vB.set(jx + c * 10, jz, -(jy + q * 10)); cam.fov = vertical ? 66 : 48; }
   else if (cm === 2) { const c = Math.cos(jr), q = Math.sin(jr); vA.set(jx - c * .35, jz + 1.22 + sy * .5, -(jy - q * .35)); const p = P.lin(P.z, ju.s + 30); vB.set(jx + c * 30, p + .35, -(jy + q * 30)); cam.fov = (vertical ? 84 : 68) + kv * 10; }
   else { const D = cm ? 5.6 : 7.6, h = cm ? 1.75 : 2.5, c = Math.cos(ses.camR), q = Math.sin(ses.camR), zc = P.lin(P.z, ju.s - D); vA.set(jx - c * D + sx, Math.max(zc, jz - 1) + h + sy, -(jy - q * D)); vB.set(jx + c * 9, P.lin(P.z, ju.s + 9) + .7, -(jy + q * 9)); cam.fov = (vertical ? 74 : 58) + kv * 16; }
-  cam.position.copy(vA); cam.lookAt(vB); if (tactil && !ses.gest) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (vertical ? .1 : .13), innerWidth, innerHeight); else cam.updateProjectionMatrix();
+  cam.position.copy(vA); cam.lookAt(vB); if (tactil && !ses.muro) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (vertical ? .1 : .13), innerWidth, innerHeight); else cam.updateProjectionMatrix();
   ses.mundo.animar(dt, cam, ses.car, ses.car.autos, innerHeight * pr); pintar(ses.mundo.escena, cm > 2 ? 0 : cm === 2 ? kv * .5 : kv);
 }
 document.fonts?.load('800 40px "Saira Condensed"').catch(() => { }).finally(() => { claveExh = ''; if (estado === 'menu') exhibir(); });

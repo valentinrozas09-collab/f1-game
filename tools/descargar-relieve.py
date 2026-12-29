@@ -1,11 +1,12 @@
 """Baja la altura del terreno (Terrain Tiles, S3 público) y guarda dem-<circuito>.json en la carpeta actual.
-Necesita: requests, numpy, pillow, node."""
+SOLO=circuito1,circuito2 limita la descarga. Necesita: requests, numpy, pillow, node."""
 import os
 RAIZ=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import json,math,io,requests,numpy as np,subprocess
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
-O={'suzuka':(136.540283,34.843344),'monaco':(7.427191,43.739404),'monza':(9.281223,45.618975),'interlagos':(-46.699905,-23.703744),'vegas':(-115.161202,36.109904)}
+O=json.loads(subprocess.check_output(['node','-e',f"import('{RAIZ}/js/circuits-data.js').then(m=>console.log(JSON.stringify(m.ORIGEN)))"]));SOLO=[x for x in os.environ.get('SOLO','').split(',') if x]
+if SOLO:O={k:O[k] for k in SOLO}
 P=json.loads(subprocess.check_output(['node','-e',f"import('{RAIZ}/js/circuits-data.js').then(m=>console.log(JSON.stringify(m.TRAZADOS)))"]))
 Z=15;n=2**Z
 def px(lo,la):return (lo+180)/360*n*256,(1-math.asinh(math.tan(math.radians(la)))/math.pi)/2*n*256

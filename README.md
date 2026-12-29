@@ -3,9 +3,9 @@
 Juego de Fórmula 1 en 3D para el navegador, en español. Funciona en PC (teclado o joystick) y en celular (pantalla táctil).
 
 - **11 equipos y 22 pilotos** titulares de la temporada 2026.
-- **5 circuitos** con trazado real: Suzuka, Mónaco, Monza, Interlagos y Las Vegas.
-- Carrera rápida, clasificación y campeonato (se guarda en el navegador).
-- **Modo carrera:** se dirige una escudería (una de las 11 o una propia) durante varias temporadas.
+- **24 circuitos** con trazado real, en el orden del calendario original 2026 (de Melbourne a Yas Marina).
+- Carrera rápida, clasificación y campeonato de 5, 12 o 24 fechas (se guarda en el navegador).
+- **Modo carrera:** se dirige una escudería (una de las 11 o una propia) durante varias temporadas de 24 fechas. En cada una se elige manejar uno de los dos autos, dirigir desde el muro o ir directo al resultado.
 - Boxes y neumáticos, lluvia, impulso de energía, daños y sanciones.
 
 ## Cómo jugarlo
@@ -29,23 +29,28 @@ En **Carrera** se eligen las ayudas (freno, dirección, acelerador, tracción y 
 
 ## Modo carrera
 
-Cada temporada tiene 15 fechas (cada circuito, tres veces). Las carreras las corren los pilotos; el jugador decide:
+Cada temporada tiene 24 fechas, una por circuito. El jugador decide:
 
-- **Auto:** proyectos de aerodinámica, chasis, unidad de potencia y fiabilidad, para este año o para el próximo. Cada cuatro o cinco años cambia el reglamento.
+- **Auto:** proyectos de aerodinámica, chasis, unidad de potencia y fiabilidad, para este año o para el próximo, con aviso si no terminan antes del cierre. Más ingenieros terminan antes y mejor, con rendimiento decreciente. Cada cuatro o cinco años cambia el reglamento.
 - **Fábrica:** seis instalaciones, dotación y cinco jefaturas.
 - **Pilotos y patrocinadores:** ofertas, renovaciones, indemnizaciones y bonos por objetivos.
 - **Finanzas:** estado de resultados, flujo de fondos, balance, presupuesto contra real, préstamos y bienes de uso con amortización lineal. Hay un tope presupuestario con sanciones.
 - **Directorio:** fija objetivos. La gestión termina por despido (confianza menor a 25 al cierre del año) o por quiebra (tres fechas seguidas en descubierto).
 - **Muro de boxes:** ritmo, gomas y paradas de los dos autos en vivo, con velocidad hasta 16×, o salto directo al resultado.
 
-La partida se guarda en el navegador después de cada decisión.
+- **Manejar:** el auto elegido lo conduce el usuario (también la clasificación, si quiere) y el compañero corre en automático. El nivel de los rivales va de 0 a 100 y se ajusta después de cada carrera manejada, comparando el puesto obtenido con el que le corresponde al auto.
+- **Primeros pasos:** en la primera temporada, una lista corta de tareas en Resumen. Se puede cerrar.
+
+La partida se guarda en el navegador después de cada decisión. Desde **Copia de la partida** se descarga en un archivo o se copia como código, y se carga en otro dispositivo. Al cargar se controla que esté completa y que el balance cierre; la partida que estaba en curso queda guardada como anterior.
+
+Las partidas de versiones anteriores (15 fechas) terminan su temporada con el calendario viejo y pasan a 24 en la siguiente. Sueldos, premios, patrocinios y amortización anual no cambian; los bonos por carrera se reparten entre las 24.
 
 ## Qué es real y qué es estimado
 
-- **Real:** trazado y longitud de los circuitos, equipos, pilotos, números y puntaje. También la planta y ubicación de edificios, calles, bosques, lagos y trampas de leca (OpenStreetMap / Overture), y el relieve de Suzuka, Monza, Interlagos y Las Vegas (medición satelital, suavizada).
-- **Estimado:** el rendimiento de cada auto (`motor` y `carga` en `js/data.js`) se definió a partir del orden final del campeonato de constructores 2026; no son datos técnicos. También el relieve de Mónaco (el satélite mide techos, no calles), el ancho de pista, los muros, los boxes, las tribunas agregadas, el aspecto de las fachadas y la altura de los edificios que el mapa no informa.
+- **Real:** trazado y longitud de los circuitos, equipos, pilotos, números y puntaje. También la planta y ubicación de edificios, calles, bosques, lagos y trampas de leca (OpenStreetMap / Overture), y el relieve de todos los circuitos menos Mónaco y Singapur (medición satelital, suavizada).
+- **Estimado:** el rendimiento de cada auto (`motor` y `carga` en `js/data.js`) se definió a partir del orden final del campeonato de constructores 2026; no son datos técnicos. También el relieve de Mónaco y Singapur (el satélite mide techos, no calles), la probabilidad de lluvia de cada fecha, la línea de largada y el lado de los boxes (deducidos de los edificios del mapa; en Madrid y Yeda no se pudieron confirmar), el ancho de pista, los muros, los boxes, las tribunas agregadas, el aspecto de las fachadas y la altura de los edificios que el mapa no informa.
 - **Valores de juego:** en el modo carrera, todos los importes, sueldos, contratos, niveles de pilotos, instalaciones y personal son inventados o estimados para equilibrar la partida. No son datos reales de los equipos. Los patrocinadores, las jefaturas y los pilotos sin equipo son ficticios.
-- **Ubicación aproximada:** la vuelta al mundo de Suzuka, el puente del viejo óvalo de Monza y los barcos de Mónaco. Interlagos no tiene leca cargada en el mapa y por eso no aparece.
+- **Ubicación aproximada:** la vuelta al mundo de Suzuka, el puente del viejo óvalo de Monza los barcos de Mónaco y los edificios característicos agregados en Singapur, Bakú, Baréin, Montreal, Spielberg, Yas Marina y Shanghái. Interlagos no tiene leca cargada en el mapa y por eso no aparece.
 
 ## Física
 
@@ -56,12 +61,12 @@ El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transfe
 - `js/data.js`: equipos, pilotos, circuitos y neumáticos. Es el archivo para ajustar valores.
 - `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
-- `js/gestion.js`: modelo del modo carrera (economía, desarrollo, mercado y temporadas), sin pantalla. `js/oficina.js`: sus pantallas. `js/muro.js`: órdenes durante la carrera.
+- `js/gestion.js`: modelo del modo carrera (economía, desarrollo, mercado y temporadas), sin pantalla. `js/oficina.js`: sus pantallas. `js/muro.js`: órdenes durante la carrera. `js/partida.js`: copia de la partida.
 - `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/main.js`: menús, controles y pantalla.
 - `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
 - `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.
 
-`npm test` corre carreras completas automáticas en los cinco circuitos, partidas de varias temporadas del modo carrera (verifica que el balance cierre después de cada decisión) y las órdenes del muro.
+`npm test` corre, de a cuatro pruebas a la vez, carreras completas automáticas en los 24 circuitos, partidas de varias temporadas del modo carrera (verifica que el balance cierre después de cada decisión) las órdenes del muro, una fecha manejada por un piloto automático de prueba y la copia de la partida (ida y vuelta, partidas viejas y archivos dañados). Tarda unos dos minutos.
 
 ## Créditos
 

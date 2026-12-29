@@ -76,11 +76,11 @@ export function crearPista(cfg, mapa = null) {
   const curv = r => { const k = new Float64Array(n); for (let i = 0; i < n; i++) { let d = r[(i + 1) % n] - r[mod(i - 1, n)]; d = Math.atan2(Math.sin(d), Math.cos(d)); k[i] = d / (2 * ds); } return k; };
   T.k = suavizar(curv(T.rumbo), 1.2);
 
-  // 3. Relieve: medido (RELIEVE) o, en Mónaco, un perfil aproximado (cfg.alturas)
+  // 3. Relieve: medido (RELIEVE) o, donde el satélite mide edificios, un perfil aproximado (cfg.alturas)
   const z = new Float64Array(n), R = RELIEVE[cfg.id];
   if (R) { const m = R.length; for (let i = 0; i < n; i++) { const u = mod(i / n + cfg.inicio / largo0, 1) * m, j = Math.floor(u), q = u - j; z[i] = R[j % m] * (1 - q) + R[(j + 1) % m] * q; } }
   else {
-    const h = cfg.alturas.map(([d, a]) => [mod(d - cfg.inicio, largo0) / largo0 * n, a]).sort((p, q) => p[0] - q[0]);
+    const h = (cfg.alturas || [[0, 4], [500, 4]]).map(([d, a]) => [mod(d - cfg.inicio, largo0) / largo0 * n, a]).sort((p, q) => p[0] - q[0]);
     for (let i = 0; i < n; i++) {
       let j = h.findIndex(q => q[0] > i); if (j < 0) j = 0;
       const b = h[j], a = h[mod(j - 1, h.length)], u = mod(i - a[0], n) / mod(b[0] - a[0], n) || 0, e = (1 - Math.cos(Math.PI * u)) / 2;

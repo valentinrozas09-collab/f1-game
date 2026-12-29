@@ -49,9 +49,9 @@ export class Carrera {
     this.dosGomas = op.modo === 'carrera' && op.vueltas >= 5;
     if (op.clima === 'lluvia') this.agua = this.lluvia = .7 + azar() * .3;
     if (op.clima === 'variable') { this.moja = azar() < .7; this.cambio = est * (.2 + .35 * azar()); if (!this.moja) this.agua = this.lluvia = .75; this.objLluvia = this.moja ? .55 + .45 * azar() : 0; }
-    const dif = DIFICULTAD[op.dificultad].ritmo;
+    const dif = this.dif = op.ritmo ?? DIFICULTAD[op.dificultad].ritmo, rotura = a => { if (op.modo === 'carrera' && a.equipo.falla && azar() < a.equipo.falla) { a.falla = (.1 + .88 * azar()) * op.vueltas; a.motivo = ROTURAS[azar() * ROTURAS.length | 0]; } };
     for (const a of autos) {
-      if (a.jugador) { a.ritmo = 1; a.usadas.add(a.goma); continue; }
+      if (a.jugador) { a.ritmo = 1; a.usadas.add(a.goma); rotura(a); continue; }
       a.ritmo = dif * a.piloto.nivel;
       a.reaccion = .15 + azar() * .3;
       if (this.agua > .3) a.goma = mejorGoma(this.agua);
@@ -59,7 +59,7 @@ export class Carrera {
       if (op.modo === 'clasificacion' && this.agua < .3) a.goma = 'blando';
       if (this.dosGomas) { a.plan = lim(Math.round(op.vueltas * ({ blando: .36, medio: .5, duro: .62 })[a.goma] + (azar() - .5) * 2), 1, op.vueltas - 2); a.sigGoma = a.goma === 'medio' ? 'duro' : 'medio'; }
       a.usadas.add(a.goma);
-      if (op.modo === 'carrera' && a.equipo.falla && azar() < a.equipo.falla) { a.falla = (.1 + .88 * azar()) * op.vueltas; a.motivo = ROTURAS[azar() * ROTURAS.length | 0]; }
+      rotura(a);
     }
     if (op.modo === 'clasificacion') for (const a of autos) { a.comb = 5; a.temp = 88; }
   }
@@ -352,6 +352,8 @@ export class Carrera {
     }
   }
   sancionar(a, s, por) { if (a.fin || this.op.modo !== 'carrera') return; a.sancion += s; this.avisar('sancion', `${por}: +${s} s`); }
+  /** El auto que se manejaba sigue solo hasta el final. */
+  soltarMando(a) { a.jugador = false; this.jug = null; a.ritmo = this.dif * a.piloto.nivel; a.auto = true; if (this.dosGomas && a.usadas.size < 2 && [...a.usadas].every(esSeco)) { a.plan = Math.max(1, Math.min(this.op.vueltas - 2, Math.max(a.vuelta + 1, Math.round(this.op.vueltas * .5)))); if (a.sigGoma === a.goma || !esSeco(a.sigGoma)) a.sigGoma = a.goma === 'medio' ? 'duro' : 'medio'; } if (!a.riel && !a.abandono) this.tomarRiel(a); }
   /** Devuelve el auto del jugador a la pista. */
   reponer(a) { if (a.riel || a.abandono) return; const m = this.P.hw - 2; this.ubicar(a, a.s, lim(a.lat, -m, m), 0); a.volante = a.pAc = a.pFr = a.ax = a.contra = 0; a.fuera = a.fueraV = 0; }
 
