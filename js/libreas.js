@@ -12,61 +12,74 @@ const par = L => L.flatMap(([c, p, o]) => [[c, p, o], [c, p.map((v, i) => i % 2 
 const cejilla = (x, v, l, a, s = 1) => [x, v - a, x - l, v - a, x - l - a * .55 * s, v, x - l, v + a, x, v + a, x - a * .55 * s, v]; // galón en punta
 
 const EQ = {
-  // Plata adelante que se funde en negro, línea verde baja y rayas sobre los pontones
-  mercedes: () => { const pl = '#c3c9cc', ne = '#0a0b0d', ve = '#00c9b1', R = Array.from({ length: 6 }, (_, i) => [pl, [-.02 - i * .15, .2, -.075 - i * .15, .2, -.255 - i * .15, .72, -.2 - i * .15, .72]]); return {
-    base: ne, lado: [[pl, [3, 0, 3, 1.2, .1, 1.2, .1, 0], { g: [ne, 1.25, .5, .15, .6] }], [ve, cinta([2.7, .19, 1.9, .285, 1.1, .345, .45, .355, -.4, .33, -1.2, .37, -1.75, .5, -2.12, .72], .034)], [pl, cinta([.42, .315, -.4, .29, -1.2, .33, -1.75, .46], .009)]],
-    arriba: [[pl, [3, -.9, 3, .9, .1, .9, .1, -.9], { g: [ne, 1.2, 0, .3, 0] }], ...par(R), ...par([[ve, [2.75, .085, 2.75, .1, 1.7, .145, 1.7, .125]]])],
-    alaD: [FIB, pl, ve], placaD: ne, alaT: [FIB, ne, ve], placaT: ne, halo: ne, casco: [ve, '#e9ecee'], aca: [1, .06, .36, .35, .8], pie: ve }; },
-  // Rojo brillante con blanco alrededor de la cabina y en la cubierta del motor
-  ferrari: () => { const ro = '#d9000d', bl = '#f4f3f0'; return {
-    base: ro, lado: [[NEG, [2.3, 0, 2.3, .262, 1.6, .345, .5, .36, .5, 0]], [bl, [.72, .665, .3, .69, -.38, .7, -.5, .735, -1.05, .7, -1.75, .56, -2.2, .47, -2.2, .74, -1.75, .84, -1.2, .915, -.72, .93, -.5, .87, -.36, .8, .2, .8, .72, .72]], [NEG, cinta([-.5, .722, -1.05, .687, -1.75, .547, -2.2, .457], .012)], [NEG, [-1.05, 0, -1.5, .5, -3, .5, -3, 0]]],
-    arriba: [[bl, [.95, -.13, .5, -.33, -.45, -.33, -.5, -.05, -.5, .05, -.45, .33, .5, .33, .95, .13]]],
-    alaD: [FIB, ro, bl], placaD: ro, alaT: [FIB, ro, ro], placaT: ro, halo: NEG, casco: ['#ffd400', ro], aca: [1, .03, .4, .04, 0], pie: ro }; },
-  // Azul brillante, punta amarilla, cuña roja y sol amarillo en la cubierta
-  redbull: () => { const az = '#10309a', os = '#0a1a55', ro = '#d9122c', am = '#ffc800'; return {
-    base: az, lado: [[os, [2.2, 0, 2.2, .27, 1.4, .37, .5, .38, -.5, .33, -1.3, .36, -1.9, .5, -3, .6, -3, 0]], [am, [3, 0, 3, .6, 2.42, .6, 2.3, 0]], [am, [-.72, .8, -.75, .885, -.84, .94, -.95, .94, -1.04, .885, -1.07, .8, -1.04, .72, -.95, .665, -.84, .665, -.75, .72]], [ro, [-.55, .74, -.9, .79, -1.35, .83, -2.2, .9, -2.2, .8, -1.6, .72, -1.15, .68, -.8, .7]], [ro, [.3, .61, -.55, .63, -1.15, .54, -1.75, .43, -1.2, .485, -.5, .56]]],
-    arriba: [[am, [3, -.3, 3, .3, 2.4, .3, 2.3, 0, 2.4, -.3]], [ro, [2.26, 0, 1.85, .055, 1.05, .04, 1.05, -.04, 1.85, -.055]], ...par([[ro, [.36, .3, .36, .36, -.9, .5, -1.4, .38, -.8, .42]]])],
-    alaD: [FIB, az, ro], placaD: os, alaT: [FIB, az, ro], placaT: az, halo: os, marca: [-1.44, .745, .32], casco: [am, os], aca: [1, .03, .4, .12, .3], pie: ro }; },
-  // Papaya con zonas antracita y filetes turquesa
-  mclaren: () => { const pa = '#ff7d0a', an = '#24272c', tu = '#35c0cf'; return {
-    base: pa, lado: [[an, [2.1, 0, 2.1, .3, 1.4, .39, .55, .4, .25, .36, -.35, .33, -.85, .4, -1.3, .62, -1.65, .7, -2.2, .74, -3, .76, -3, 0]], [tu, cinta([1.4, .4, .55, .41, .25, .37, -.35, .34, -.85, .41, -1.3, .63, -1.65, .71, -2.2, .75], .014)], [an, [-1.5, 1.2, -1.62, .8, -2.2, .84, -2.2, 1.2]]],
-    arriba: [...par([[an, [-.55, .75, -.85, .28, -1.5, .2, -3, .2, -3, .75]], [tu, [-.535, .75, -.835, .28, -.85, .28, -.555, .75]]]), [an, [1.75, -.05, 1.75, .05, .75, .1, .75, -.1]]],
-    alaD: [FIB, pa, an], placaD: pa, alaT: [FIB, pa, pa], placaT: an, halo: an, casco: [tu, pa], aca: [1, .05, .42, .05, 0], pie: pa }; },
-  // Blanco con azul metalizado y toques de rojo y amarillo
-  rb: () => { const bl = '#f2f4f8', az = '#1b3fc4', ro = '#e1142c', am = '#ffc800'; return {
-    base: bl, lado: [[az, [-.62, 1.2, -1.05, .74, -1.5, .6, -2.2, .5, -3, .5, -3, 1.2]], [ro, cinta([-.6, 1.17, -1.03, .725, -1.5, .585, -2.2, .485], .022)], [az, [2.35, 0, 2.35, .235, 1.6, .33, .55, .35, .55, 0]], [az, [.44, .33, -.5, .3, -1.1, .33, -1.6, .42, -1.1, .39, -.5, .36, .2, .4]], [am, cinta([.44, .315, -.5, .285, -1.1, .315], .012)]],
-    arriba: [[az, [3, -.045, 3, .045, 1.5, .09, 1.02, 0, 1.5, -.09]], ...par([[az, [-.9, .7, -1.15, .22, -3, .16, -3, .7]], [ro, [-.87, .7, -1.12, .22, -1.15, .22, -.9, .7]]])],
-    alaD: [FIB, bl, az], placaD: az, alaT: [FIB, az, bl], placaT: az, halo: az, marca: [-1.43, .74, .34], casco: [ro, bl], aca: [1, .05, .42, .06, .2], pie: az }; },
-  // Azul con rosa en la nariz y en la parte trasera
-  alpine: () => { const az = '#0c5fc0', ro = '#ff80c2', os = '#071c3d'; return {
-    base: az, lado: [[os, [2.2, 0, 2.2, .26, 1.4, .36, .5, .37, -.6, .3, -1.4, .33, -3, .3, -3, 0]], [ro, [3, 0, 3, .6, 2.2, .6, 2.42, 0]], [ro, [-.78, 1.2, -1.02, .7, -.72, .56, -.95, .3, -1.7, .3, -3, .5, -3, 1.2]], ['#ffffff', [-.755, 1.2, -.995, .705, -.695, .56, -.92, .31, -.95, .3, -.72, .56, -1.02, .7, -.78, 1.2]]],
-    arriba: [[ro, [3, -.3, 3, .3, 2.2, .3, 2.05, 0, 2.2, -.3]], ...par([[ro, [-.75, .7, -.72, .5, -1.02, .22, -1.2, 0, -3, 0, -3, .7]]])],
-    alaD: [FIB, ro, az], placaD: az, alaT: [FIB, ro, ro], placaT: az, halo: os, marca: [-1.38, .7, .4], casco: [ro, az], aca: [1, .05, .42, .12, .4], pie: ro }; },
-  // Blanco dominante, bajos negros y franjas rojas inclinadas
-  haas: () => { const bl = '#f0f1f2', ne = '#121315', ro = '#e00a1c'; return {
-    base: bl, lado: [[ne, [2.5, 0, 2.5, .2, 1.6, .33, .5, .36, -.4, .32, -1.05, .4, -1.7, .4, -3, .5, -3, 0]], [ro, [-.98, 1.2, -1.42, .3, -1.62, .3, -1.18, 1.2]], [ne, [-1.22, 1.2, -1.66, .3, -1.74, .3, -1.3, 1.2]], [ro, [-1.34, 1.2, -1.78, .3, -3, .3, -3, 1.2]], [ro, [2.35, 0, 2.52, .6, 2.42, .6, 2.25, 0]], [ro, cinta([1.6, .342, .5, .372, -.4, .332, -1, .402], .016)]],
-    arriba: [[ne, [2.1, -.055, 2.1, .055, .8, .12, .8, -.12]], ...par([[ro, [-1.28, 0, -1.28, .3, -1.36, .7, -3, .7, -3, 0]]]), [ro, [2.42, -.3, 2.42, .3, 2.33, .3, 2.33, -.3]]],
-    alaD: [FIB, bl, ro], placaD: ne, alaT: [FIB, bl, ro], placaT: ne, halo: ne, marca: [-.76, .84, .32], casco: [ro, bl], aca: [1, .06, .45, .04, 0], pie: ro }; },
-  // Titanio hasta la toma de aire; atrás carbono a la vista, con cortes rojos
-  audi: () => { const ti = '#a7a39d', ca = '#141517', ro = '#f01414'; return {
-    base: ca, lado: [[ti, [3, 0, 3, 1.2, -.52, 1.2, -.72, .72, -.42, .64, -.74, .3, -.6, 0]], [ro, [-.42, .64, -.74, .3, -1.15, .3, -1.5, .45, -1, .56, -.72, .7]], [ca, [2.1, 0, 2.1, .29, 1.4, .37, .6, .38, .6, 0]], [ro, [.47, .47, .47, .67, .385, .67, .385, .47]]],
-    arriba: [[ti, [3, -.9, 3, .9, .1, .9, -.52, .22, -.6, 0, -.52, -.22, .1, -.9]], ...par([[ro, [-.35, .8, -.7, .24, -1.3, .28, -1, .8]]])],
-    alaD: [FIB, ti, ro], placaD: ro, alaT: [FIB, ca, ca], placaT: ca, halo: ca, casco: [ro, ti], aca: [.8, .22, .38, .5, .7], pie: ro }; },
-  // Azul brillante con negro y blanco, un celeste nuevo y filetes rojo y blanco
-  williams: () => { const az = '#0a48d6', ne = '#0b0d14', bl = '#f3f5f8', ce = '#3fb0f5', ro = '#e2142b'; return {
-    base: az, lado: [[ne, [2.3, 0, 2.3, .255, 1.5, .355, .5, .37, -.3, .32, -1, .36, -1.5, .5, -2.2, .62, -3, .64, -3, 0]], [bl, cinta([2.3, .262, 1.5, .364, .5, .379, -.3, .329, -1, .369, -1.5, .509, -2.2, .629], .014)], [ro, cinta([2.3, .28, 1.5, .382, .5, .397, -.3, .347, -1, .387, -1.5, .527, -2.2, .647], .014)], [ce, [-1.02, 1.2, -1.32, .62, -2.2, .7, -2.2, 1.2]], [bl, [-.98, 1.2, -1.28, .615, -1.32, .62, -1.02, 1.2]]],
-    arriba: [...par([[bl, [.4, .3, .4, .63, .12, .66, -.05, .3]], [ce, [-1.05, .7, -1.25, .15, -3, .1, -3, .7]]]), [bl, [2.3, -.012, 2.3, .012, .8, .02, .8, -.02]], ...par([[ro, [2.3, .03, 2.3, .045, .8, .07, .8, .05]]])],
-    alaD: [FIB, az, bl], placaD: bl, alaT: [FIB, bl, az], placaT: az, halo: ne, marca: [-.78, .8, .34], casco: [ro, bl], aca: [1, .03, .4, .12, .3], pie: ce }; },
-  // Verde inglés satinado con filetes lima
-  aston: () => { const ve = '#005a49', li = '#c6e000', ne = '#0a1210'; return {
-    base: ve, lado: [[ne, [2.2, 0, 2.2, .27, 1.4, .36, .5, .37, -.4, .32, -1.05, .34, -1.6, .47, -2.2, .56, -3, .56, -3, 0]], [li, cinta([2.2, .278, 1.4, .368, .5, .378, -.4, .328, -1.05, .348, -1.6, .478, -2.2, .568], .013)], [li, cinta([-.6, 1.01, -1.1, .985, -2.2, .915], .014)]],
-    arriba: [...par([[li, [2.72, .06, 2.72, .072, 1.1, .155, 1.1, .14]], [ne, [-1, .7, -1.2, .3, -3, .2, -3, .7]]])],
-    alaD: [FIB, ve, ve], placaD: ne, alaT: [FIB, ve, ve], placaT: ve, borde: li, halo: ne, casco: [li, ve], aca: [.55, .38, .55, .12, .2], pie: li }; },
-  // Mitad derecha negra y mitad izquierda blanca, fundidas con una trama de galones
-  cadillac: () => { const ne = '#0b0c0e', bl = '#dfe1e3'; return {
-    base: ne, lado: q => { const [a, b] = q ? [bl, ne] : [ne, bl]; return [[a, TODO], ...Array.from({ length: 60 }, (_, i) => { const c = i % 10, f = i / 10 | 0, t = c / 9; return [b, cejilla(-.98 - c * .125, .33 + f * .125, .02 + t * .085, .018 + t * .045)]; }), [NEG, [2.2, 0, 2.2, .25, 1.4, .34, .5, .35, -.4, .3, -3, .3, -3, 0]]]; },
-    arriba: [[bl, [3, -.95, 3, 0, -3, 0, -3, -.95]], ...par([]), ...Array.from({ length: 32 }, (_, i) => { const c = i % 8, f = i / 8 | 0, t = c / 7, z = .2 + (f >> 1) * .16; return [f % 2 ? bl : ne, cejilla(-.98 - c * .125, f % 2 ? z : -z, .02 + t * .08, .02 + t * .055)]; })],
-    alaD: [FIB, z => z > 0 ? ne : bl, z => z > 0 ? bl : ne], placaD: q => q ? bl : ne, alaT: [FIB, z => z > 0 ? ne : bl, z => z > 0 ? ne : bl], placaT: q => q ? bl : ne, halo: NEG, marca: [-.74, .84, .36], casco: ['#c9a45c', bl], aca: [1, .08, .45, .08, .1], pie: '#9aa0a5' }; },
+  // Plata sobre la trompa que se corta en negro con filo verde; barrido plata y verde al final del pontón
+  mercedes: () => { const pl = '#aab2ba', ne = '#090a0c', ve = '#00c7b4', vo = '#0c4d43'; return {
+    base: ne, lado: [[pl, [3, .16, 2.7, .235, 2, .4, 1.2, .56, .7, .64, .7, 1.2, 3, 1.2]], [ve, cinta([3, .15, 2.7, .222, 2, .386, 1.2, .546, .72, .628, .45, .63], .03)],
+      [ve, [.3, .6, -.1, .53, -.5, .46, -1.1, .425, -1.6, .43, -1.35, .47, -1.05, .5, -.6, .54, -.2, .61, .05, .66]], [pl, [.1, .66, -.25, .585, -.62, .52, -1.05, .478, -1.25, .47, -1.05, .6, -.75, .665, -.2, .7]], ...Array.from({ length: 5 }, (_, i) => [ne, [-.5 - i * .13, .4 + .02 * i, -.55 - i * .13, .4 + .02 * i, -.42 - i * .13, .72, -.37 - i * .13, .72]]),
+      [vo, [-1.05, .56, -1.35, .52, -1.75, .5, -2, .6, -1.55, .66, -1.2, .7]], ...Array.from({ length: 26 }, (_, i) => { const x = -.95 - (i * 7 % 13) * .085, y = .62 + (i * 5 % 11) * .032, r = .016 + (i % 3) * .005; return ['#59636b', [x, y + r, x - r * .28, y + r * .2, x - r, y - r * .6, x, y - r * .22, x + r, y - r * .6, x + r * .28, y + r * .2]]; })],
+    arriba: [[pl, [3, -.2, 3, .2, .72, .2, .62, 0, .72, -.2]], ...par([[ve, [2.95, .07, 2.95, .085, .75, .2, .75, .165]], [pl, [.05, .32, -.5, .3, -1.05, .28, -1.1, .4, -.5, .6, .05, .64]], [ne, [-.3, .28, -.36, .28, -.5, .66, -.44, .66]], [ne, [-.52, .28, -.58, .28, -.72, .62, -.66, .62]]])],
+    alaD: [FIB, ne, ne], placaD: ne, alaT: [FIB, ne, ne], placaT: ne, halo: ne, casco: ['#b9c4ea', '#8fa0d8'], aca: [1, .04, .3, .35, .35], pie: ve, num: ['#e8edf0'],
+    txt: [['Petronas', -.72, .4, .105, .62, '#f2f5f6'], ['Microsoft', -.62, .87, .075, .42], ['Solera', -.78, .74, .045, .26], ['TeamViewer', -.36, .605, .05, .34], ['AMG', .98, .52, .055, .2, '#101214'], ['Signify', .15, .33, .05, .28, '#9aa2a8'], ['IWC', 1.95, .3, .05, .16]], txT: ['Snapdragon', 'CrowdStrike'], txD: 'Microsoft', txA: ['Petronas', ''] }; },
+  // Rojo con la cabina y la tapa del motor blancas, cortadas en diagonal con un filete rojo; alerones de carbono
+  ferrari: () => { const ro = '#dc0a14', bl = '#f3f2f0'; return {
+    base: ro, lado: [[NEG, [3, 0, 3, .155, 2.6, .185, 2.1, .27, 1.6, .33, 1.05, .36, .62, .47, .5, .5, .36, .46, .1, .35, -.25, .27, -.7, .235, -1.3, .24, -1.9, .3, -2.3, .33, -2.3, 0]], [bl, [.52, .64, .1, .645, -.4, .665, -.9, .625, -1.02, .7, -1.42, 1, -1.42, 1.2, -.3, 1.2, -.3, .8, .52, .8]], [ro, cinta([.5, .655, .1, .66, -.4, .68, -.87, .643, -.985, .705, -1.4, 1.02], .012)]],
+    arriba: [[bl, [.55, -.13, .5, -.33, -.4, -.33, -.9, -.2, -1, 0, -.9, .2, -.4, .33, .5, .33, .55, .13]]],
+    alaD: [FIB, NEG, NEG], placaD: NEG, alaT: [FIB, NEG, NEG], placaT: NEG, halo: NEG, casco: ['#f2e21a', '#f2e21a'], aca: [1, .035, .36, .04, 0], pie: '#f2f2f2', num: ['#ffffff', '#ffffff'],
+    txt: [['Shell', -.4, .47, .1, .28, '#ffd21a'], ['Ceva', -.98, .45, .065, .26, '#ffffff'], ['Puma', .12, .56, .05, .2, '#ffffff'], ['HP', -.72, .86, .15, .22, '#1b4fd6'], ['UniCredit', -1.5, .655, .07, .4, '#ffffff'], ['Ferrari', .85, .57, .06, .24, '#ffd21a'], ['UniCredit', 1.95, .37, .055, .3, '#ffffff'], ['Shell', 2.35, .285, .05, .2, '#ffd21a']], txT: ['V-Power', 'Peroni 0.0'], txD: 'UniCredit', txA: ['Shell', ''] }; },
+  // Azul brillante con punta amarilla, sol amarillo y cuña roja en la tapa del motor; bajos y alerones de carbono
+  redbull: () => { const az = '#1338a8', ro = '#e01230', am = '#ffc400'; return {
+    base: az, lado: [[am, [3, 0, 3, .6, 2.5, .6, 2.42, 0]], [am, [-.72, .8, -.75, .885, -.84, .94, -.95, .94, -1.04, .885, -1.07, .8, -1.04, .72, -.95, .665, -.84, .665, -.75, .72]], [ro, [-.55, .74, -.9, .79, -1.35, .83, -2.2, .9, -2.2, .8, -1.6, .72, -1.15, .68, -.8, .7]], [NEG, [3, 0, 3, .15, 2.5, .185, 2, .27, 1.5, .33, .95, .36, .55, .43, .3, .35, -.1, .27, -.7, .235, -1.4, .24, -2.3, .33, -2.3, 0]]],
+    arriba: [[am, [3, -.3, 3, .3, 2.52, .3, 2.44, 0, 2.52, -.3]], [ro, [2.3, 0, 1.85, .055, 1.05, .04, 1.05, -.04, 1.85, -.055]]],
+    alaD: [FIB, NEG, az], placaD: az, alaT: [FIB, NEG, az], placaT: az, halo: '#0c1b52', casco: [am, '#0a1a55'], aca: [1, .03, .34, .12, .3], pie: ro, num: ['#ffffff', '#ffffff'],
+    txt: [['Oracle', -.45, .47, .17, .6, '#ffffff'], ['Red Bull', -1.5, .69, .1, .44, '#ffffff'], ['Mobil 1', .15, .575, .06, .22, '#ffffff'], ['Ford', -.35, .62, .06, .16, '#ffffff'], ['Visa', .98, .56, .075, .2, '#ffffff'], ['TAG Heuer', -.6, .7, .045, .24, '#ffffff'], ['Oracle', 1.95, .37, .06, .28, '#ffffff']], txT: ['Oracle', 'Ford'], txD: 'Oracle', txA: ['Oracle', ''] }; },
+  // Papaya cortado en ángulos con negro: banda sobre la tapa del motor, cuña en el pontón y toma de aire verde azulada
+  mclaren: () => { const pa = '#ff8a14', ne = '#0d0e11', tu = '#0f6d6c'; return {
+    base: pa, lado: [[NEG, [3, 0, 3, .15, 2.6, .17, 2.4, .235, 2, .27, 1.5, .34, .95, .4, .6, .55, .42, .62, .3, .52, .02, .54, -.36, .47, -.66, .42, -.98, .33, -1.2, .235, -1.9, .27, -2.3, .33, -2.3, 0]], [ne, [-.12, .5, -.5, .575, -.78, .66, -.98, .78, -1.12, 1.2, -1.62, 1.2, -1.4, .82, -1.06, .6, -.86, .4, -.5, .36]], [ne, [-1.72, 1.2, -1.86, .84, -2.3, .72, -2.3, 1.2]], [tu, [-.3, 1.2, -.3, .93, -.62, .9, -1.02, .92, -1.12, 1.2]]],
+    arriba: [...par([[NEG, [.1, .67, -.2, .56, -.5, .3, -.95, .28, -.75, .5, -.6, .7]], [NEG, [-1.2, .7, -1.35, .3, -3, .2, -3, .7]]]), [ne, [2.9, -.12, 2.9, .12, 2.68, .12, 2.68, -.12]]],
+    alaD: [FIB, NEG, pa], placaD: pa, alaT: [FIB, NEG, pa], placaT: pa, borde: NEG, halo: NEG, casco: ['#c8e03a', '#3aa89a'], aca: [1, .05, .38, .05, 0], pie: pa, num: ['#14161a'], aro: 'google',
+    txt: [['Mastercard', -.72, .455, .075, .46, '#ffffff'], ['Gemini', -1.12, .77, .105, .36, '#ffffff'], ['Allwyn', -.66, .955, .055, .22, '#ffffff'], ['Cisco', -.5, .72, .06, .2, '#14161a'], ['Dell', -1.62, .67, .08, .22, '#14161a'], ['Richard Mille', .95, .585, .05, .36, '#14161a'], ['McLaren', .15, .3, .05, .26, pa]], txT: ['Dropbox', 'Google'], txD: 'Workday', txA: ['Mastercard', ''] }; },
+  // Blanco con azul metalizado en la aleta y los bajos, y filetes rojos
+  rb: () => { const bl = '#f2f4f8', az = '#1b3fc4', ro = '#e1142c'; return {
+    base: bl, lado: [[az, [-.72, 1.2, -1.15, .74, -1.6, .6, -2.3, .5, -2.3, 1.2]], [ro, cinta([-.7, 1.17, -1.13, .725, -1.6, .585, -2.3, .485], .022)], [az, cinta([.4, .36, -.1, .31, -.7, .27, -1.4, .3, -2, .38], .07)], [NEG, [3, 0, 3, .15, 2.5, .185, 2, .27, 1.5, .33, .95, .36, .55, .42, .3, .34, -.1, .26, -.7, .23, -1.4, .24, -2.3, .33, -2.3, 0]]],
+    arriba: [[az, [3, -.045, 3, .045, 1.5, .09, 1.02, 0, 1.5, -.09]], ...par([[az, [-1, .7, -1.25, .22, -3, .16, -3, .7]], [ro, [-.97, .7, -1.22, .22, -1.25, .22, -1, .7]]])],
+    alaD: [FIB, NEG, az], placaD: az, alaT: [FIB, NEG, bl], placaT: az, halo: az, casco: [ro, bl], aca: [1, .05, .4, .08, .2], pie: az, num: ['#14257a', '#ffffff'],
+    txt: [['Visa', -.55, .46, .18, .42, az], ['Cash App', -1.62, .7, .09, .4, '#ffffff'], ['Racing Bulls', -.62, .84, .065, .36, '#14257a'], ['Mobil 1', .15, .575, .055, .2, '#14257a'], ['Cash App', .98, .56, .06, .28, '#14257a'], ['ThreatLocker', -.4, .67, .045, .28, '#14257a']], txT: ['Visa', 'Cash App'], txD: 'Cash App', txA: ['Visa', ''] }; },
+  // Azul profundo; rosa en el lomo de la trompa, el halo, las derivas, los aros y la A quebrada delante de la aleta negra
+  alpine: () => { const az = '#122c78', ro = '#f283c4', ne = '#0a0c14'; return {
+    base: az, lado: [[ro, [2.62, .262, 2.1, .4, 1.4, .555, .7, .65, .7, 1.2, 2.62, 1.2]], [NEG, [3, 0, 3, .15, 2.5, .18, 2, .26, 1.5, .33, .95, .36, .55, .42, .3, .34, -.1, .26, -.7, .23, -1.4, .24, -2.3, .33, -2.3, 0]], [ne, [-1.22, 1.2, -1.36, .93, -1.62, .7, -2.3, .55, -2.3, 1.2]], [ro, [-1.12, .82, -1.24, .82, -1.4, .44, -1.28, .44]], [ro, [-1.24, .82, -1.36, .78, -1.74, .5, -1.62, .47]], [ro, [-1.3, .6, -1.52, .6, -1.58, .54, -1.32, .54]]],
+    arriba: [[ro, [2.6, -.11, 2.6, .11, .75, .2, .62, 0, .75, -.2]], ...par([[ne, [-1.5, 0, -1.6, .12, -3, .12, -3, 0]]])],
+    alaD: [FIB, NEG, ro], placaD: ro, alaT: [FIB, NEG, ro], placaT: ro, borde: NEG, halo: ro, casco: ['#f6c3de', '#2b57c8'], aca: [1, .04, .34, .15, .3], pie: '#f2f2f2', num: ['#0e1c48', '#ffffff'], aro: '#ee7fbe',
+    txt: [['BWT', -.72, .44, .2, .5, ro], ['MSC', .06, .56, .1, .26, '#ffffff'], ['Eni', -.98, .82, .13, .24, '#ffffff'], ['Mercado Libre', -.8, .655, .042, .3, '#ffffff'], ['Avature', -.42, .655, .042, .22, '#ffffff'], ['Eni', 1.95, .34, .055, .16, '#ffffff'], ['Alpine', -.62, .945, .05, .2, '#ffffff']], txT: ['Eni', 'MSC'], txD: 'BWT', txA: ['BWT', ''] }; },
+  // Blanco con toma de aire roja, filetes rojos en la trompa y a lo largo del pontón, y bajos negros
+  haas: () => { const bl = '#f1f1f0', ne = '#0e0f11', ro = '#e01020'; return {
+    base: bl, lado: [[ro, cinta([2.75, .235, 2.2, .355, 1.7, .47, 1.2, .565, .75, .625], .06)], [ne, cinta([1.75, .4, 1.3, .505, .75, .56], .05)], [ro, [-.3, 1.2, -.3, .9, -.5, .84, -.74, .9, -.8, 1.2]], [ro, cinta([.3, .66, -.3, .64, -.8, .62, -1.4, .585, -2.2, .5], .035)], [ne, [-1.0, .6, -1.45, .565, -2.3, .47, -2.3, .33, -1.95, .33, -1.62, .42, -1.3, .52]], [ne, [-1.28, 1.2, -1.4, .84, -1.62, .66, -2.3, .56, -2.3, 1.2]], [NEG, [3, 0, 3, .15, 2.5, .185, 2, .28, 1.5, .37, .95, .42, .55, .47, .3, .4, -.1, .32, -.6, .265, -1.2, .25, -1.7, .31, -2.3, .34, -2.3, 0]]],
+    arriba: [...par([[ro, [2.75, .085, 2.75, .12, 1.4, .165, .75, .22, .75, .175, 1.4, .125]]]), [ne, [1.35, -.05, 1.35, .05, .7, .1, .7, -.1]], [ro, [2.95, -.15, 2.95, .15, 2.78, .15, 2.78, -.15]]],
+    alaD: [FIB, NEG, ro], placaD: bl, alaT: [FIB, NEG, ro], placaT: bl, halo: bl, casco: ['#dfe43a', '#2a57c9'], aca: [1, .05, .42, .04, 0], pie: ro, num: ['#0e0f11', '#ffffff'],
+    txt: [['Haas', -.66, .445, .19, .56, ne], ['GR', -1.05, .81, .2, .32, ro], ['Toyota Gazoo Racing', -.5, .7, .04, .4, ne], ['TGR', .2, .575, .06, .16, ne], ['Castore', .95, .5, .045, .22, '#ffffff']], txT: ['TGR', 'Haas'], txD: 'TGR', txA: ['Haas', ''] }; },
+  // Titanio gris oscuro hasta mitad del pontón, un bloque rojo y carbono detrás; boca de la toma de aire roja
+  audi: () => { const ti = '#7e7a75', ca = '#0f1012', ro = '#f5141c'; return {
+    base: ti, lado: [[ca, [-.98, 0, -.9, .56, -1.02, .64, -1.18, 1.2, -3, 1.2, -3, 0]], [ro, [-.72, .2, -.62, .56, -1.0, .665, -1.32, .6, -1.02, .2]], [NEG, [3, 0, 3, .14, 2.4, .175, 2, .25, 1.5, .31, .95, .33, .55, .4, .3, .33, -.1, .25, -.7, .225, -1.4, .235, -2.3, .32, -2.3, 0]], [ro, [-.3, .97, -.3, 1.2, -.44, 1.2, -.44, .97]]],
+    arriba: [...par([[ro, [-.62, .7, -.66, .24, -1.02, .2, -1.02, .7]], [ca, [-1.0, .7, -1.02, 0, -3, 0, -3, .7]]])],
+    alaD: [FIB, NEG, NEG], placaD: NEG, alaT: [FIB, NEG, NEG], placaT: NEG, halo: '#4a4846', casco: ['#e9ecee', '#c8322e'], aca: [.85, .16, .36, .55, .7], pie: ro, num: [ro, '#ffffff'],
+    txt: [['Revolut', -.36, .45, .15, .52, '#0c0d0f'], ['Audi', -.82, .84, .105, .3, ro], ['bp', -1.3, .74, .09, .14, '#7ddc2a'], ['Adidas', -.98, .47, .05, .22, '#ffffff'], ['Revolut', 2.15, .36, .06, .26, '#0c0d0f']], txT: ['Revolut', 'Castrol'], txD: 'Visit Qatar', txA: ['Revolut', ''] }; },
+  // Azul brillante con negro y blanco, celeste en la aleta y filetes rojo y blanco
+  williams: () => { const az = '#0a48d6', bl = '#f3f5f8', ce = '#3fb0f5', ro = '#e2142b', ne = '#0b0d14'; return {
+    base: az, lado: [[bl, cinta([2.3, .27, 1.5, .37, .8, .42, .3, .4, -.3, .32, -1, .28, -1.6, .3], .02)], [ro, cinta([2.3, .295, 1.5, .395, .8, .445, .3, .425, -.3, .345, -1, .305, -1.6, .325], .016)], [ce, [-1.12, 1.2, -1.42, .62, -2.3, .7, -2.3, 1.2]], [bl, [-1.08, 1.2, -1.38, .615, -1.42, .62, -1.12, 1.2]], [NEG, [3, 0, 3, .15, 2.5, .185, 2, .27, 1.5, .33, .95, .36, .55, .42, .3, .35, -.1, .27, -.7, .235, -1.4, .24, -2.3, .33, -2.3, 0]]],
+    arriba: [...par([[ce, [-1.15, .7, -1.35, .15, -3, .1, -3, .7]]]), [bl, [2.6, -.012, 2.6, .012, .8, .02, .8, -.02]], ...par([[ro, [2.6, .03, 2.6, .045, .8, .07, .8, .05]]])],
+    alaD: [FIB, NEG, bl], placaD: bl, alaT: [FIB, NEG, az], placaT: az, halo: ne, casco: [ro, bl], aca: [1, .03, .36, .12, .3], pie: ce, num: ['#ffffff', '#ffffff'],
+    txt: [['Atlassian', -.5, .465, .135, .62, '#ffffff'], ['Barclays', -.72, .83, .08, .34, '#ffffff'], ['Duracell', -.42, .665, .05, .26, '#ffffff'], ['Gulf', .15, .575, .07, .18, '#ffffff'], ['Kraken', -1.62, .69, .065, .26, ne], ['Barclays', .95, .56, .065, .3, '#ffffff'], ['BNY', 1.95, .37, .06, .16, '#ffffff']], txT: ['Atlassian', 'Kraken'], txD: 'Barclays', txA: ['Atlassian', 'BNY'] }; },
+  // Verde satinado con filo lima a lo largo de la trompa y el pontón; bajos, toma de aire y alerones en carbono
+  aston: () => { const ve = '#00665a', li = '#cfe600', ne = '#0a100f'; return {
+    base: ve, lado: [[NEG, [3, 0, 3, .15, 2.5, .185, 2, .27, 1.5, .33, .95, .35, .5, .4, .3, .33, -.1, .27, -.35, .3, -.62, .52, -1.15, .5, -1.6, .41, -2.3, .36, -2.3, 0]], [li, cinta([2.45, .222, 2.05, .3, 1.7, .39, 1.35, .425, .85, .395, .55, .42], .018)], [li, cinta([.18, .635, -.1, .6, -.35, .52, -.6, .54], .018)], [ne, [-.3, 1.2, -.3, .93, -.62, .9, -.98, .97, -1.6, .95, -2.3, .92, -2.3, 1.2]], [li, cinta([-.4, .99, -.52, .9, -.55, .8], .016)]],
+    arriba: [...par([[NEG, [-.35, .66, -.62, .42, -1.2, .33, -3, .3, -3, .7, -.35, .7]]])],
+    alaD: [FIB, NEG, ve], placaD: ve, alaT: [FIB, NEG, NEG], placaT: ve, halo: ve, casco: ['#3f7fe0', '#2f9fd8'], aca: [.75, .2, .46, .15, .25], pie: '#e8ecea', num: [li, '#ffffff'], aro: '#c3c8cb',
+    txt: [['Aramco', -.72, .41, .13, .5, '#ffffff'], ['Boss', -.12, .515, .065, .2, '#ffffff'], ['Cohere', -.42, .665, .06, .26, '#ffffff'], ['Maaden', -.98, .8, .075, .34, '#ffffff'], ['Honda', -1.5, .66, .07, .28, '#ffffff'], ['CoreWeave', -.66, .925, .045, .26, '#ffffff'], ['Glenfiddich', -1.9, .87, .04, .3, '#ffffff'], ['Cognizant', .75, .27, .05, .28, '#d8dcdc'], ['Coinpayments', 1.95, .23, .035, .3, '#d8dcdc']], txT: ['Aramco', 'Valvoline'], txD: 'Aramco', txA: ['Valvoline', ''] }; },
+  // Mitad derecha negra y mitad izquierda blanca, bajos negros y barras escalonadas hacia la aleta
+  cadillac: () => { const ne = '#0b0c0e', bl = '#e6e7e9'; return {
+    base: ne, lado: q => { const [a, b] = q ? [bl, ne] : [ne, bl]; return [[a, TODO], ...Array.from({ length: 30 }, (_, i) => { const c = i % 6, f = i / 6 | 0, w = .05 + c * .03, x = -1.05 - c * .15 - f * .03, y = .6 + f * .085; return [b, [x, y, x - w, y, x - w - .02, y + .042, x - .02, y + .042]]; }), [q ? ne : '#1b1d20', [-1.3, 1.2, -1.42, .95, -1.9, .84, -2.3, .82, -2.3, 1.2]], [NEG, [3, 0, 3, .14, 2.5, .18, 2, .26, 1.5, .33, .95, .37, .55, .44, .3, .37, -.1, .3, -.6, .285, -1.2, .27, -2.3, .33, -2.3, 0]]]; },
+    arriba: [[bl, [3, -.95, 3, 0, -3, 0, -3, -.95]], ...Array.from({ length: 16 }, (_, i) => { const c = i % 8, s = i < 8 ? 1 : -1, w = .04 + c * .012; return [s > 0 ? bl : ne, [-.95 - c * .13, s * .24, -.95 - c * .13 - w, s * .24, -1 - c * .13 - w, s * .7, -1 - c * .13, s * .7]]; })],
+    alaD: [FIB, NEG, z => z > 0 ? ne : bl], placaD: q => q ? bl : ne, alaT: [FIB, NEG, z => z > 0 ? ne : bl], placaT: q => q ? '#c4c7ca' : ne, halo: bl, casco: ['#24304e', bl], aca: [1, .06, .4, .12, .15], pie: '#9aa0a5', aro: '#e8eaec',
+    txt: [['TWG AI', -.68, .435, .15, .52], ['Core Scientific', -.4, .675, .042, .32], ['Cadillac', -.72, .87, .07, .34], ['Claro', .2, .575, .055, .2], ['Cadillac', .98, .565, .065, .34], ['Jim Beam', .72, .27, .05, .24, '#d8dcdf'], ['Tenneco', -1.5, .655, .05, .28]], txT: ['IFS', '3M'], txD: 'Tommy Hilfiger', txA: ['Cadillac', ''] }; },
 };
 /** Escudería propia del modo carrera: misma idea con los tres colores elegidos. */
 const propia = ({ c1, c2, c3 }) => ({
