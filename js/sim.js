@@ -23,6 +23,10 @@ export function agarreGoma(tipo, agua) {
 export const esSeco = t => t === 'blando' || t === 'medio' || t === 'duro';
 export const mejorGoma = agua => agua > .84 ? 'lluvia' : agua > .3 ? 'inter' : 'medio';
 
+// Órdenes del muro en el modo carrera: cuidar, normal, atacar. ritmo, desgaste y probabilidad de error.
+export const RITMOS = { cuidar: { n: 'Cuidar', v: .982, d: .7, e: .4 }, normal: { n: 'Normal', v: 1, d: 1, e: 1 }, atacar: { n: 'Atacar', v: 1.009, d: 1.38, e: 1.9 } };
+const ROTURAS = ['motor', 'caja de cambios', 'sistema hidráulico', 'frenos', 'suspensión', 'batería'];
+
 export class Auto {
   constructor(equipo, piloto, ei) {
     Object.assign(this, {
@@ -30,7 +34,7 @@ export class Auto {
       vuelta: 0, volante: 0, goma: 'medio', desg: 0, usadas: new Set(), bat: 1, impulso: false, dano: 0, frenando: false, acel: 0,
       pideBox: false, sigGoma: 'medio', box: null, tBox: 0, paradas: 0, fin: false, tFin: 0, vueltasFin: 0, abandono: false,
       tVuelta: 0, ultima: 0, mejor: 0, valida: true, sancion: 0, avisos: 0, ritmo: 1, off: 0, reaccion: .2, plan: null,
-      fuera: 0, fueraV: 0, derrape: 0, muroT: 0, rebufo: 0, temp: 72, comb: COMB, ala: 0, vib: 0, humo: 0, sup: 0, pAc: 0, pFr: 0, ax: 0, bloqueo: false, patina: false, error: 0, contra: 0, uso: .4, px: 0, py: 0, pr: 0, pz: 0,
+      mio: false, orden: 'normal', auto: true, falla: 0, motivo: '', golpes: 0, fuera: 0, fueraV: 0, derrape: 0, muroT: 0, rebufo: 0, temp: 72, comb: COMB, ala: 0, vib: 0, humo: 0, sup: 0, pAc: 0, pFr: 0, ax: 0, bloqueo: false, patina: false, error: 0, contra: 0, uso: .4, px: 0, py: 0, pr: 0, pz: 0,
     });
   }
 }
@@ -55,6 +59,7 @@ export class Carrera {
       if (op.modo === 'clasificacion' && this.agua < .3) a.goma = 'blando';
       if (this.dosGomas) { a.plan = lim(Math.round(op.vueltas * ({ blando: .36, medio: .5, duro: .62 })[a.goma] + (azar() - .5) * 2), 1, op.vueltas - 2); a.sigGoma = a.goma === 'medio' ? 'duro' : 'medio'; }
       a.usadas.add(a.goma);
+      if (op.modo === 'carrera' && a.equipo.falla && azar() < a.equipo.falla) { a.falla = (.1 + .88 * azar()) * op.vueltas; a.motivo = ROTURAS[azar() * ROTURAS.length | 0]; }
     }
     if (op.modo === 'clasificacion') for (const a of autos) { a.comb = 5; a.temp = 88; }
   }
@@ -111,6 +116,7 @@ export class Carrera {
       if (a.jugador && !a.riel && a.pideBox) { const u = this.P.u(a.s), d = this.P.boxes.ini - u; if (d < 190 && d > 0) this.tomarRiel(a); }
       if (a.riel) this.pasoRiel(a, dt); else this.pasoManejo(a, dt, mando);
       this.cruce(a, s0, dt); this.consumo(a, dt);
+      if (a.falla && !a.fin && !a.box && a.vuelta + a.s / this.P.L > a.falla) { a.abandono = true; a.v = a.vx = a.vy = 0; this.avisar('rotura', `Abandona ${a.piloto.n}: ${a.motivo}`, { a }); }
     }
     this.choques();
     this.ordenar();
@@ -140,9 +146,9 @@ export class Carrera {
   pasoRiel(a, dt) {
     const P = this.P, B = P.boxes, L = P.L;
     if (this.fase === 'carrera' && this.op.modo === 'carrera' && this.tFase < a.reaccion) return;
-    let mu = this.mu(a), rit = a.jugador ? .97 : a.ritmo, vm = this.vAdm(a, mu, rit);
+    let mu = this.mu(a), ord = RITMOS[a.orden], rit = a.jugador ? .97 : a.ritmo * ord.v, vm = this.vAdm(a, mu, rit);
     if (a.fin) vm = Math.min(vm * .8, 60);
-    if (a.error > 0) { a.error -= dt; vm *= .955; } else if (!a.jugador && !a.box && this.op.modo === 'carrera' && this.azar() < dt * (.004 + (1 - a.piloto.nivel) * .8)) { a.error = 1.6; a.off += this.azar() < .5 ? 1.2 : -1.2; }
+    if (a.error > 0) { a.error -= dt; vm *= .955; } else if (!a.jugador && !a.box && this.op.modo === 'carrera' && this.azar() < dt * (.004 + (1 - a.piloto.nivel) * .8) * ord.e) { a.error = 1.6; a.off += this.azar() < .5 ? 1.2 : -1.2; }
     const u = P.u(a.s), lim0 = P.hw - 1.1;
     // --- ¿Entrar a boxes? ---
     if (!a.jugador && !a.fin && !a.box && this.op.modo === 'carrera') this.decidirBox(a, u);
@@ -160,11 +166,12 @@ export class Carrera {
         const d = parada - (libre ? 0 : 7) - u;
         vm = Math.min(vm, Math.sqrt(Math.max(0, 2 * 9 * d)));
         if (d < 10) meta = B.lat + B.lado * 2.2;
-        if (libre && (d < .4 || a.v < .15 && d < 1.5)) { a.box = 'para'; a.v = 0; a.tBox = 2.1 + this.azar() * .8 + (a.dano > .08 ? 2 + a.dano * 5 : 0); a.tParada = a.tBox; }
+        if (libre && (d < .4 || a.v < .15 && d < 1.5)) { a.box = 'para'; a.v = 0; a.tBox = 2.1 + this.azar() * .8 + (a.equipo.pit || 0) + (a.dano > .08 ? 2 + a.dano * 5 : 0); a.tParada = a.tBox; }
       } else if (a.box === 'para') {
         a.v = 0; a.tBox -= dt;
         if (a.tBox <= 0) {
           a.goma = a.sigGoma; a.usadas.add(a.goma); a.desg = 0; a.dano = 0; a.temp = 72; a.paradas++; a.box = 'sale'; a.plan = null;
+          if (a.mio) this.avisar('parada', `${a.piloto.a}: parada de ${a.tParada.toFixed(1)} s, goma ${GOMAS[a.goma].nombre.toLowerCase()}`, { a });
           if (a.jugador) this.avisar('box', `Parada: ${a.tParada.toFixed(1)} s. Neumático ${GOMAS[a.goma].nombre.toLowerCase()}`);
         }
         return;
@@ -225,6 +232,7 @@ export class Carrera {
     const d = this.P.boxes.ini - u; if (!(d > 250 && d < 290) || a.pideBox) return;
     const v = a.vuelta + 1, quedan = this.op.vueltas - v; // vueltas completas que quedan al salir
     if (quedan < 1) return;
+    if (a.mio && !a.auto) { if (a.plan && v >= a.plan) a.pideBox = true; return; } // el muro decide
     const mej = this.agua > .3 ? mejorGoma(this.agua) : null, act = agarreGoma(a.goma, this.agua);
     if (mej && agarreGoma(mej, this.agua) - act > .05 || this.agua < .22 && !esSeco(a.goma)) {
       a.sigGoma = mej || (quedan > this.op.vueltas * .5 ? 'medio' : 'blando'); a.pideBox = true;
@@ -327,7 +335,7 @@ export class Carrera {
   }
   golpe(a, d) {
     if (!this.op.danos || a.box || a.fin) return;
-    const antes = a.dano; a.dano = Math.min(1, a.dano + d);
+    a.golpes += d; const antes = a.dano; a.dano = Math.min(1, a.dano + d);
     if (!a.jugador) { a.dano = Math.min(.6, a.dano); return; }
     if (a.dano >= 1) { a.abandono = true; a.v = a.vx = a.vy = 0; this.avisar('abandono', 'Daño total: abandonás la carrera'); }
     else if (antes < .3 && a.dano >= .3) this.avisar('dano', 'Alerón dañado: conviene parar en boxes');
@@ -383,7 +391,7 @@ export class Carrera {
   consumo(a, dt) {
     if (a.fin || a.box) return;
     const P = this.P, vida = GOMAS[a.goma].vida * Math.max(3, this.op.vueltas) * (this.op.modo === 'clasificacion' ? 6 : 1);
-    let f = 1 + a.derrape * 4 + (a.bloqueo ? 2.5 : 0) + (a.patina ? 1.2 : 0) + Math.max(0, a.temp - 105) * .03;
+    let f = (a.jugador ? 1 : RITMOS[a.orden].d) * (a.equipo.cuida || 1) + a.derrape * 4 + (a.bloqueo ? 2.5 : 0) + (a.patina ? 1.2 : 0) + Math.max(0, a.temp - 105) * .03;
     const seco = esSeco(a.goma), eq = 62 + 50 * GOMAS[a.goma].calor * a.uso + Math.min(70, a.derrape * 260) + (a.bloqueo || a.patina ? 45 : 0) - this.agua * (seco ? 28 : 12) + (!seco && this.agua < .25 ? 30 : 0);
     a.temp = Math.min(150, a.temp + (eq - a.temp) * dt / 13); a.comb = Math.max(3, a.comb - (COMB - 4) * a.v * dt / (P.L * this.op.vueltas)); if (!esSeco(a.goma) && this.agua < .25) f *= 3; if (esSeco(a.goma) && this.agua > .5) f *= .7;
     a.desg = Math.min(1, a.desg + a.v * dt / (P.L * vida) * f);
