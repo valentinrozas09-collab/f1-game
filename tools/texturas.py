@@ -1,6 +1,6 @@
 """Prepara las fotos de materiales del juego (carpeta texturas/) a partir de Poly Haven (CC0).
 
-Uso: python3 tools/texturas.py CARPETA_TEMPORAL   (necesita Pillow y numpy)
+Uso: python3 tools/texturas.py CARPETA_TEMPORAL [nombres]   (necesita Pillow y numpy; sin nombres, hace todas)
 
 Cada foto se guarda como variación alrededor de un gris fijo: el color de base lo sigue poniendo
 cada circuito. También se le quitan las manchas grandes, que son las que delatan la repetición.
@@ -16,7 +16,11 @@ MAT = [('asfalto', 'asphalt_pit_lane', 1024, .5, .06),
        ('arena', 'coast_sand_01', 1024, .6, .1),
        ('hormigon', 'concrete_wall_007', 512, .5, .2),
        ('revoque', 'painted_plaster_wall', 512, .3, .25),
-       ('tejas', 'clay_roof_tiles_02', 512, .5, .25)]
+       ('tejas', 'clay_roof_tiles_02', 512, .5, .25),
+       ('seco', 'withered_grass', 512, .5, .08),
+       ('baldosas', 'concrete_pavement_02', 512, .6, .3),
+       ('chapa', 'box_profile_metal_sheet', 512, .1, .3),
+       ('piedra', 'white_sandstone_blocks_02', 512, .6, .3)]
 MEDIO = .25   # valor lineal que en el sombreador equivale a "sin cambio"
 RELIEVE = {'asfalto'}
 tmp, sale = sys.argv[1], os.path.join(os.path.dirname(__file__), '..', 'texturas')
@@ -52,6 +56,8 @@ def main():
     os.makedirs(sale, exist_ok=True)
     os.makedirs(tmp, exist_ok=True)
     for n, m, lado, croma, manchas in MAT:
+        if len(sys.argv) > 2 and n not in sys.argv[2:]:
+            continue
         q = urllib.request.Request(f'https://api.polyhaven.com/files/{m}', headers={'User-Agent': 'texturas'})
         F = json.load(urllib.request.urlopen(q, timeout=30))
         v = lineal(baja(F['Diffuse']['1k']['jpg']['url'], m + '.jpg').resize((lado, lado), Image.LANCZOS))
