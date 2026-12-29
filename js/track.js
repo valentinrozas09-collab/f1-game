@@ -1,11 +1,12 @@
 // Geometría del circuito, sin gráficos. Coordenadas: x = este, y = norte, z = altura (m).
 // lat > 0 es a la izquierda de la línea central; curvatura k > 0 es curva a la izquierda.
 import { TRAZADOS } from './circuits-data.js';
+import { RELIEVE } from './relieve-data.js';
 
-export const MU = 1.78, AERO = .0033; // agarre base y carga aerodinámica: a_max = mu * (g + AERO*g*v^2/..)
+export const MU = 1.78, AERO = .0033; // agarre base y carga aerodinámica
 export const G = 9.81;
-export const agarreTotal = (mu, v) => mu * (G + AERO * v * v * 1.0 * 1.6);
-const CA = AERO * 1.6;
+export const agarreTotal = (mu, v) => mu * (G + AERO * 1.6 * v * v);
+export const CA = AERO * 1.6;
 /** Velocidad máxima posible en una curva de curvatura k con agarre mu. */
 export function vCurva(k, mu) {
   const d = Math.abs(k) - mu * CA;
@@ -50,7 +51,13 @@ function suavizar(a, sigma) { // gaussiana periódica
   return out;
 }
 
-export function crearPista(cfg) {
+/** Punto dentro de un polígono con huecos, en formato [[x,y,...], ...]. */
+function dentro(P, x, y) { let c = false; for (const a of P) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > y) !== (a[j + 1] > y) && x < (a[j] - a[i]) * (y - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) c = !c; return c; }
+/** Pasa un anillo guardado en deltas de decímetros a metros absolutos. */
+export function abrir(a, desde = 0) { const o = [a[desde] / 10, a[desde + 1] / 10]; let x = a[desde], y = a[desde + 1]; for (let i = desde + 2; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o.push(x / 10, y / 10); } return o; }
+
+export const ASFALTO = 0, PASTO = 1, LECA = 2, PIANO = 3;
+export function crearPista(cfg, mapa = null) {
   // 1. Girar el trazado para que empiece en la meta
   let raw = TRAZADOS[cfg.id], f = remuestrear(spline(raw), 1), corte = Math.round(cfg.inicio / f.L * f.P.length);
   const largo0 = f.L;
@@ -60,7 +67,7 @@ export function crearPista(cfg) {
   const esc = cfg.largo / remuestrear(pts, 3).L;
   f = remuestrear(pts.map((_, i) => [sx[i] * esc, sy[i] * esc]), 3);
   const n = f.P.length, L = f.L, ds = L / n;
-  const T = { cfg, n, L, ds, x: new Float64Array(n), y: new Float64Array(n), tx: new Float64Array(n), ty: new Float64Array(n), rumbo: new Float64Array(n), hw: cfg.ancho };
+  const T = { cfg, n, L, ds, esc, x: new Float64Array(n), y: new Float64Array(n), tx: new Float64Array(n), ty: new Float64Array(n), rumbo: new Float64Array(n), hw: cfg.ancho };
   for (let i = 0; i < n; i++) { T.x[i] = f.P[i][0]; T.y[i] = f.P[i][1]; }
   for (let i = 0; i < n; i++) {
     const a = mod(i - 1, n), b = (i + 1) % n, dx = T.x[b] - T.x[a], dy = T.y[b] - T.y[a], h = Math.hypot(dx, dy);
@@ -69,16 +76,24 @@ export function crearPista(cfg) {
   const curv = r => { const k = new Float64Array(n); for (let i = 0; i < n; i++) { let d = r[(i + 1) % n] - r[mod(i - 1, n)]; d = Math.atan2(Math.sin(d), Math.cos(d)); k[i] = d / (2 * ds); } return k; };
   T.k = suavizar(curv(T.rumbo), 1.2);
 
-  // 3. Relieve
-  const h = cfg.alturas.map(([d, z]) => [mod(d - cfg.inicio, largo0) / largo0 * n, z]).sort((a, b) => a[0] - b[0]);
-  const z = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    let j = h.findIndex(q => q[0] > i); if (j < 0) j = 0;
-    const b = h[j], a = h[mod(j - 1, h.length)];
-    const u = mod(i - a[0], n) / mod(b[0] - a[0], n) || 0, e = (1 - Math.cos(Math.PI * u)) / 2;
-    z[i] = a[1] + (b[1] - a[1]) * e;
+  // 3. Relieve: medido (RELIEVE) o, en Mónaco, un perfil aproximado (cfg.alturas)
+  const z = new Float64Array(n), R = RELIEVE[cfg.id];
+  if (R) { const m = R.length; for (let i = 0; i < n; i++) { const u = mod(i / n + cfg.inicio / largo0, 1) * m, j = Math.floor(u), q = u - j; z[i] = R[j % m] * (1 - q) + R[(j + 1) % m] * q; } }
+  else {
+    const h = cfg.alturas.map(([d, a]) => [mod(d - cfg.inicio, largo0) / largo0 * n, a]).sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i < n; i++) {
+      let j = h.findIndex(q => q[0] > i); if (j < 0) j = 0;
+      const b = h[j], a = h[mod(j - 1, h.length)], u = mod(i - a[0], n) / mod(b[0] - a[0], n) || 0, e = (1 - Math.cos(Math.PI * u)) / 2;
+      z[i] = a[1] + (b[1] - a[1]) * e;
+    }
   }
+  // Cruce a distinto nivel (Suzuka): asegurar altura para pasar por debajo
+  T.cruce = null;
+  for (let i = 0; i < n && !T.cruce; i++) for (let j = i + 40; j < n; j++) if ((T.x[i] - T.x[j]) ** 2 + (T.y[i] - T.y[j]) ** 2 < 6 && mod(i - j, n) > 40) { T.cruce = z[i] > z[j] ? [i, j] : [j, i]; break; }
+  if (T.cruce) { const [a, b] = T.cruce, f = Math.max(0, 8.2 - (z[a] - z[b])) / 2; for (let i = 0; i < n; i++) { const g = c => { const d = Math.min(mod(i - c, n), mod(c - i, n)) * ds; return Math.exp(-d * d / (2 * 75 * 75)); }; z[i] += f * (g(a) - g(b)); } }
   T.z = suavizar(z, 9);
+  T.pend = Float64Array.from(T.z, (_, i) => (T.z[(i + 1) % n] - T.z[mod(i - 1, n)]) / (2 * ds));
+  T.kz = suavizar(Float64Array.from(T.pend, (_, i) => (T.pend[(i + 1) % n] - T.pend[mod(i - 1, n)]) / (2 * ds)), 3);
 
   // 4. Distancia libre a cada lado (para que muros y escapes no invadan otro tramo)
   const libre = [new Float64Array(n).fill(40), new Float64Array(n).fill(40)]; // [izq, der]
@@ -133,6 +148,29 @@ export function crearPista(cfg) {
   const v = Float64Array.from(T.kl, k => Math.min(92, vCurva(k, MU)));
   for (let p = 0; p < 2 * n; p++) { const i = mod(n - 1 - p, n), j = (i + 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * .75 * agarreTotal(MU, v[j]) * ds)); }
   T.vref = v;
+
+  // 8. Pianos y superficies fuera de la calzada
+  const usa = q => Uint8Array.from(T.x, (_, i) => { const g = q ? -1 : 1; for (let j = -5; j <= 5; j++) { const m = mod(i + j, n); if (Math.abs(T.kl[m]) > .0045 && T.linea[m] * g > T.hw - 2.3) return 1; } return 0; });
+  T.piano = [usa(0), usa(1)]; T.anchoPiano = cfg.urbano ? .8 : 1.4;
+  const RL = 32, sup = new Uint8Array(n * (2 * RL + 1)).fill(cfg.urbano ? ASFALTO : PASTO);
+  if (!cfg.urbano) {
+    // banquina asfaltada por fuera de las curvas lentas
+    T.escAsf = [new Float32Array(n), new Float32Array(n)];
+    for (let i = 0; i < n; i++) if (Math.abs(T.kl[i]) > .012) { const q = T.kl[i] > 0 ? 1 : 0; for (let j = -8; j <= 22; j++) { const m = mod(i + j, n), a = 5.5 * Math.min(1, (j + 9) / 6, (23 - j) / 9); T.escAsf[q][m] = Math.max(T.escAsf[q][m], a); } }
+    const L = (mapa?.leca || []).map(p => p.map(a => abrir(a))).map(p => { const X = p[0].filter((_, i) => !(i % 2)), Y = p[0].filter((_, i) => i % 2); return { p, a: Math.min(...X), b: Math.max(...X), c: Math.min(...Y), d: Math.max(...Y) }; });
+    for (let i = 0; i < n; i++) for (let l = -RL; l <= RL; l++) {
+      if (Math.abs(l) < T.hw) { sup[i * (2 * RL + 1) + l + RL] = ASFALTO; continue; }
+      if (Math.abs(l) < T.hw + T.escAsf[l > 0 ? 0 : 1][i]) { sup[i * (2 * RL + 1) + l + RL] = ASFALTO; continue; }
+      const x = T.x[i] - T.ty[i] * l, y = T.y[i] + T.tx[i] * l;
+      if (L.some(q => x > q.a && x < q.b && y > q.c && y < q.d && dentro(q.p, x, y))) sup[i * (2 * RL + 1) + l + RL] = LECA;
+    }
+  }
+  /** Superficie bajo un punto: ASFALTO, PASTO, LECA o PIANO. */
+  T.superficie = (i, lat) => {
+    const a = Math.abs(lat); if (a <= T.hw) return ASFALTO;
+    if (a < T.hw + T.anchoPiano && T.piano[lat > 0 ? 0 : 1][i]) return PIANO;
+    return sup[i * (2 * RL + 1) + Math.max(-RL, Math.min(RL, Math.round(lat))) + RL];
+  };
 
   T.pos = (s, lat) => { // punto interpolado sobre la pista
     const u = mod(s, L) / ds, i = Math.floor(u) % n, q = u - Math.floor(u), j = (i + 1) % n;

@@ -24,23 +24,37 @@ Después, abrir http://localhost:8080. También se puede subir la carpeta tal cu
 | Pedir boxes / elegir goma | B / 1 a 5 |
 | Cámara, volver a la pista, sonido, pausa | C, R, M, Esc |
 
+En **Carrera** se eligen las ayudas (freno, dirección, acelerador, tracción y ABS, trazada) y la calidad gráfica.
+
 ## Qué es real y qué es estimado
 
-- **Real:** trazado y longitud de los circuitos, equipos, pilotos, números y puntaje.
-- **Estimado:** el rendimiento de cada auto (`motor` y `carga` en `js/data.js`) se definió a partir del orden final del campeonato de constructores 2026; no son datos técnicos. El relieve, el ancho de pista, los boxes y la escenografía son aproximados.
+- **Real:** trazado y longitud de los circuitos, equipos, pilotos, números y puntaje. También la planta y ubicación de edificios, calles, bosques, lagos y trampas de leca (OpenStreetMap / Overture), y el relieve de Suzuka, Monza, Interlagos y Las Vegas (medición satelital, suavizada).
+- **Estimado:** el rendimiento de cada auto (`motor` y `carga` en `js/data.js`) se definió a partir del orden final del campeonato de constructores 2026; no son datos técnicos. También el relieve de Mónaco (el satélite mide techos, no calles), el ancho de pista, los muros, los boxes, las tribunas agregadas, el aspecto de las fachadas y la altura de los edificios que el mapa no informa.
+- **Ubicación aproximada:** la vuelta al mundo de Suzuka, el puente del viejo óvalo de Monza y los barcos de Mónaco. Interlagos no tiene leca cargada en el mapa y por eso no aparece.
+
+## Física
+
+El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transferencia de peso, agarre compartido entre doblar y frenar, carga aerodinámica, alerones activos, pendiente, combustible, temperatura y desgaste de gomas, aire sucio y superficies distintas (asfalto, piano, pasto, leca) por cada lado. Los rivales siguen la trazada ideal con los mismos límites de agarre, potencia, pendiente y desgaste, y a veces se equivocan.
 
 ## Archivos
 
 - `js/data.js`: equipos, pilotos, circuitos y neumáticos. Es el archivo para ajustar valores.
-- `js/track.js`: geometría de la pista y trazada ideal.
+- `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
-- `js/car3d.js`, `js/world3d.js`: gráficos. `js/main.js`: menús, controles y pantalla.
-- `tools/build-circuits.mjs`: genera `js/circuits-data.js`.
+- `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `js/main.js`: menús, controles y pantalla.
+- `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
+- `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.
 
 `npm test` corre carreras completas automáticas en los cinco circuitos.
 
 ## Créditos
 
-Trazados: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), © 2019-2025 Tomislav Bacinger, licencia MIT. Motor gráfico: [three.js](https://threejs.org), licencia MIT.
+Trazados: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), © 2019-2025 Tomislav Bacinger, licencia MIT. 
+
+Edificios, calles, vegetación y agua (`mapas/`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) y [Overture Maps Foundation](https://overturemaps.org), versión 2026-12-16.0. Esos archivos derivados se distribuyen bajo la [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen/Tilezen, a partir de SRTM, GMTED2010, NED y otras [fuentes públicas](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+Motor gráfico: [three.js](https://threejs.org), licencia MIT.
 
 Proyecto de aficionados, no oficial, sin relación con Formula 1, la FIA ni los equipos. Las marcas pertenecen a sus dueños.

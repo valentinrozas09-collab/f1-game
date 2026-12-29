@@ -3,7 +3,9 @@ import { EQUIPOS, CIRCUITOS, GOMAS, PUNTOS, DIFICULTAD } from './data.js';
 import { TRAZADOS } from './circuits-data.js';
 import { crearPista } from './track.js';
 import { Auto, Carrera, vueltaSola, mejorGoma, esSeco } from './sim.js';
-import { crearMundo, crearAuto } from './world3d.js';
+import { crearMundo } from './world3d.js';
+import { crearAuto } from './car3d.js';
+import { crearPost } from './efectos.js';
 import * as son from './audio.js';
 
 const $ = s => document.querySelector(s), menu = $('#menu'), hud = $('#hud'), capa = $('#capa');
@@ -13,19 +15,24 @@ const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const tactil = matchMedia('(pointer:coarse)').matches;
 
 // ---------- Estado ----------
-const cfg = Object.assign({ eq: 5, pi: 1, cir: 0, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true }, leer('gp26-opciones'));
+const cfg = Object.assign({ eq: 5, pi: 1, cir: 0, modo: 'rapida', vueltas: 5, dif: 'normal', clima: 'azar', largada: 'clasificar', danos: true, freno: tactil, direccion: true, acelerador: tactil, linea: true, traccion: true, grafica: 'auto' }, leer('gp26-opciones'));
 if (!EQUIPOS[cfg.eq]) cfg.eq = 0; if (!CIRCUITOS[cfg.cir]) cfg.cir = 0;
 let camp = leer('gp26-campeonato'), paso = 0, ses = null, estado = 'menu', camara = 0;
 
 // ---------- Render ----------
 const ren = new THREE.WebGLRenderer({ canvas: $('#lienzo'), antialias: true, powerPreference: 'high-performance' });
+ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
 let prMax = Math.min(devicePixelRatio || 1, tactil ? 1.6 : 2), pr = prMax; ren.setPixelRatio(pr);
+// nivel 2: posproceso y sombras; 1: solo sombras; 0: liviano. En automático baja solo si la placa no alcanza.
+let nivel = 0; const post = crearPost(ren), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, elegirNivel = () => cfg.grafica === 'alta' ? 2 : cfg.grafica === 'baja' ? 0 : tactil ? 0 : Math.min(2, leer('gp26-nivel') ?? 2);
+function pintar(E, vel = 0) { const no = ses?.c.ambiente === 'noche'; ren.toneMappingExposure = no ? 1.15 : 1.02; if (nivel === 2) post.render(E, cam, quieto ? 0 : vel, no ? .55 : .3, no ? 1 : 1.6); else ren.render(E, cam); }
 const cam = new THREE.PerspectiveCamera(62, 1, .3, 5200);
 const medir = () => { ren.setSize(innerWidth, innerHeight, false); }; addEventListener('resize', medir); medir();
 
 // Exhibidor del menú
-const exh = new THREE.Scene(); exh.add(new THREE.HemisphereLight('#ffffff', '#667077', 2)); const foco = new THREE.DirectionalLight('#fff', 3.4); foco.position.set(3, 6, 4); exh.add(foco); const contra = new THREE.DirectionalLight('#fff', 1.6); contra.position.set(-5, 3, -4); exh.add(contra);
+const exh = new THREE.Scene(); exh.add(new THREE.HemisphereLight('#ffffff', '#667077', 1)); const foco = new THREE.DirectionalLight('#fff', 3.4); foco.position.set(3, 6, 4); exh.add(foco); const contra = new THREE.DirectionalLight('#fff', 1.6); contra.position.set(-5, 3, -4); exh.add(contra);
 const piso = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: .16 })); exh.add(piso);
+{ const e = new THREE.Scene(); e.background = new THREE.Color('#30343a'); for (const [x, y, z, w, h, k] of [[0, 6, 0, 9, 5, 9], [-7, 3, 3, 1, 5, 5], [7, 3, -2, 1, 5, 4], [0, 2.5, 8, 8, 1.4, 5]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, y === 6 ? .1 : h, y === 6 ? h : .2 + (w === 1 ? 6 : 0)), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k) })); m.position.set(x, y, z); e.add(m); } const pm = new THREE.PMREMGenerator(ren); exh.environment = pm.fromScene(e, .03).texture; exh.environmentIntensity = .8; pm.dispose(); }
 let autoExh = null, claveExh = '';
 function exhibir() {
   const e = EQUIPOS[cfg.eq], p = e.pilotos[cfg.pi], k = e.id + p.num; document.documentElement.style.setProperty('--eq', e.color); exh.background = new THREE.Color(e.color);
@@ -49,7 +56,8 @@ function pintarMenu() {
       <h3>Clima</h3>${seg('clima', [['azar', 'Al azar'], ['seco', 'Seco'], ['variable', 'Variable'], ['lluvia', 'Lluvia']])}
       ${ch ? '' : `<h3>Puesto de largada</h3>${seg('largada', [['clasificar', 'Clasificar'], ['auto', 'Según el auto'], ['ultimo', 'Último']])}`}
       <h3>Daños</h3>${seg('danos', [[true, 'Sí'], [false, 'No']])}
-      <h3>Ayudas de manejo</h3><div class="seg">${[['freno', 'Freno'], ['direccion', 'Dirección'], ['acelerador', 'Acelerador'], ['linea', 'Trazada']].map(([k, t]) => `<button type="button" data-c="${k}" data-v="${!cfg[k]}" aria-pressed="${cfg[k]}">${t}</button>`).join('')}</div><p class="nota">Freno: frena solo antes de las curvas. Dirección: acompaña el giro. Acelerador: siempre a fondo. Trazada: la dibuja en la pista.</p>`,
+      <h3>Ayudas de manejo</h3><div class="seg">${[['freno', 'Freno'], ['direccion', 'Dirección'], ['acelerador', 'Acelerador'], ['traccion', 'Tracción y ABS'], ['linea', 'Trazada']].map(([k, t]) => `<button type="button" data-c="${k}" data-v="${!cfg[k]}" aria-pressed="${cfg[k]}">${t}</button>`).join('')}</div><p class="nota">Freno: frena solo antes de las curvas. Dirección: acompaña el giro. Acelerador: siempre a fondo. Tracción y ABS: evita que las ruedas patinen o se bloqueen. Trazada: la dibuja en la pista.</p>
+      <h3>Gráficos</h3>${seg('grafica', [['auto', 'Automático'], ['alta', 'Alta'], ['baja', 'Baja']])}<p class="nota">Alta suma sombras, reflejos y brillos. Automático baja la calidad si el equipo no llega.</p>`,
   ];
   menu.innerHTML = `<header><h1>Gran Premio 2026</h1><p>Elegí tu equipo y salí a correr.</p></header>
     <nav class="pasos">${['Equipo', 'Circuito', 'Carrera'].map((t, i) => `<button type="button" data-paso="${i}" ${i === paso ? 'aria-current="step"' : ''}>${t}</button>`).join('')}</nav>
@@ -59,7 +67,7 @@ function pintarMenu() {
 }
 menu.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return; son.iniciarAudio();
-  if (b.dataset.c) { if (b.dataset.c === 'cir' && cfg.modo === 'campeonato') return; cfg[b.dataset.c] = JSON.parse(b.dataset.v); guardar('gp26-opciones', cfg); pintarMenu(); }
+  if (b.dataset.c) { if (b.dataset.c === 'cir' && cfg.modo === 'campeonato') return; if (b.dataset.c === 'grafica') guardar('gp26-nivel', null); cfg[b.dataset.c] = JSON.parse(b.dataset.v); guardar('gp26-opciones', cfg); pintarMenu(); }
   else if (b.dataset.paso) { paso = +b.dataset.paso; pintarMenu(); menu.querySelector('.cuerpo').scrollTop = 0; }
   else if (b.id === 'atras') { paso--; pintarMenu(); menu.querySelector('.cuerpo').scrollTop = 0; }
   else if (b.id === 'ayuda') controles(() => { capa.hidden = true; });
@@ -79,7 +87,7 @@ function hoja(tit, cuerpo, bots, sub = '') {
 function controles(volver) {
   hoja('Controles', `<table class="tec">${[['Doblar', '<kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd>'], ['Acelerar / frenar', '<kbd>↑</kbd> <kbd>↓</kbd> o <kbd>W</kbd> <kbd>S</kbd>'], ['Impulso de energía', '<kbd>Espacio</kbd>'], ['Pedir boxes', '<kbd>B</kbd>'], ['Elegir goma', '<kbd>1</kbd> a <kbd>5</kbd>'], ['Cámara', '<kbd>C</kbd>'], ['Volver a la pista', '<kbd>R</kbd>'], ['Sonido', '<kbd>M</kbd>'], ['Pausa', '<kbd>Esc</kbd>']].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
   <p class="nota">También funciona con joystick: gatillos para acelerar y frenar, A para el impulso y X para boxes. En el celular aparecen botones en pantalla y conviene jugar con el teléfono horizontal.</p>
-  <p class="nota">Juego de aficionados, no oficial. Trazados: Tomislav Bacinger, f1-circuits (MIT).</p>
+  <p class="nota">Juego de aficionados, no oficial. Trazados: Tomislav Bacinger, f1-circuits (MIT). Edificios, calles y vegetación: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles de Mapzen (SRTM, GMTED y otras fuentes públicas).</p>
   <p class="nota">Largada: acelerá justo cuando se apagan las luces. Si ya venías acelerando, las ruedas patinan. En boxes el auto se maneja solo.</p>`, [['Listo', volver]]);
 }
 
@@ -90,8 +98,9 @@ async function evento() {
   if (ch) { cfg.eq = camp.eq; cfg.pi = camp.pi; exhibir(); }
   hoja(c.gp, 'Preparando el circuito…', [], c.lugar); await esperar();
   let clima = cfg.clima; if (clima === 'azar') clima = Math.random() < c.lluvia ? (Math.random() < .6 ? 'variable' : 'lluvia') : 'seco';
-  cerrar(); const P = crearPista(c);
-  ses = { P, c, ch, clima, vueltas: o.vueltas, dif: o.dif, autos: EQUIPOS.flatMap((e, i) => e.pilotos.map((p, j) => { const a = new Auto(e, p, i); a.jugador = i === cfg.eq && j === cfg.pi; return a; })) };
+  cerrar(); let mapa = null; try { const r = await fetch(`mapas/${c.id}.json`); if (r.ok) mapa = await r.json(); } catch { } // sin mapa se corre igual, con escenario mínimo
+  const P = crearPista(c, mapa);
+  ses = { P, mapa, c, ch, clima, vueltas: o.vueltas, dif: o.dif, autos: EQUIPOS.flatMap((e, i) => e.pilotos.map((p, j) => { const a = new Auto(e, p, i); a.jugador = i === cfg.eq && j === cfg.pi; return a; })) };
   menu.hidden = true;
   if (ch || cfg.largada === 'clasificar') {
     const op = { dificultad: o.dif }; ses.tq = new Map(); ses.aguaQ = clima === 'lluvia' ? .85 : 0;
@@ -100,10 +109,10 @@ async function evento() {
   } else { armarMundo(); previa(); }
 }
 const yo = () => ses.autos.find(a => a.jugador);
-const ayudas = () => ({ freno: cfg.freno, direccion: cfg.direccion, acelerador: cfg.acelerador });
+const ayudas = () => ({ freno: cfg.freno, direccion: cfg.direccion, acelerador: cfg.acelerador, traccion: cfg.traccion });
 function armarMundo() {
-  ses.mundo = crearMundo(ses.P, { lluvia: ses.clima === 'lluvia', bajo: tactil, trazada: cfg.linea }); ses.mundo.escena.userData.garajes(EQUIPOS.map(e => e.color));
-  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
+  nivel = elegirNivel(); ses.mundo = crearMundo(ses.P, ses.mapa, ren, { lluvia: ses.clima === 'lluvia', bajo: !nivel, trazada: cfg.linea }); ses.mundo.escena.userData.garajes(EQUIPOS);
+  ses.m3 = new Map(); for (const a of ses.autos) { const g = crearAuto(a.equipo, a.piloto, GOMAS.blando.color, !nivel); g.visible = false; ses.mundo.escena.add(g); ses.m3.set(a, g); } prepararMapa(); 
 }
 function nuevosAutos() { // autos limpios que conservan su modelo 3D
   const v = ses.autos, m3 = new Map(); ses.autos = v.map(a => { const b = new Auto(a.equipo, a.piloto, a.ei); b.jugador = a.jugador; m3.set(b, ses.m3.get(a)); return b; }); ses.m3 = m3;
@@ -185,12 +194,12 @@ let mapaB = null, mE = null;
 function prepararMapa() { const P = ses.P, c = document.createElement('canvas'); c.width = c.height = 300; const x0 = Math.min(...P.x), x1 = Math.max(...P.x), y0 = Math.min(...P.y), y1 = Math.max(...P.y), s = 270 / Math.max(x1 - x0, y1 - y0); mE = (x, y) => [150 + (x - (x0 + x1) / 2) * s, 150 - (y - (y0 + y1) / 2) * s]; const g = c.getContext('2d'); g.lineJoin = 'round'; for (const [w, col] of [[13, 'rgba(10,12,14,.75)'], [6, '#fff']]) { g.beginPath(); for (let i = 0; i < P.n; i += 2) g.lineTo(...mE(P.x[i], P.y[i])); g.closePath(); g.lineWidth = w; g.strokeStyle = col; g.stroke(); } mapaB = c; }
 let tHud = 0;
 function pintarHud(dt) {
-  const a = yo(), c = ses.car, v = a.v * 3.6, tope = [0, 85, 125, 165, 205, 245, 285, 318, 360], mar = lim(tope.findIndex((x, i) => i && v < x), 1, 8), rpm = lim((v - tope[mar - 1] * .72) / (tope[mar] - tope[mar - 1] * .72), 0, 1);
+  const a = yo(), c = ses.car, v = a.v * 3.6, tope = [0, 85, 125, 165, 205, 245, 285, 318, 360], mar = a.marcha = (() => { let g = a.marcha || 1; while (g < 8 && v > tope[g]) g++; while (g > 1 && v < tope[g - 1] - 12) g--; return g; })(), rpm = lim((v - tope[mar - 1] * .72) / (tope[mar] - tope[mar - 1] * .72), 0, 1);
   a.rpm = mar === 1 ? .15 + rpm * .85 : .35 + rpm * .65; $('#vel strong').textContent = Math.round(v); $('#vel em').textContent = a.v < .3 ? 'N' : mar; const X = (s, q) => { $(s + ' b').style.transform = `scaleX(${lim(q, 0, 1)})`; };
   X('#rpm', a.rpm); X('#bat', a.bat); $('#bat').classList.toggle('on', a.impulso); X('#dano', a.dano);
   if (tAviso > 0 && (tAviso -= dt) <= 0) $('#aviso').className = '';
   if ((tHud -= dt) > 0) return; tHud = .12;
-  X('#desg', 1 - a.desg); $('#desg b').style.background = GOMAS[a.goma].color; $('#lgoma').firstChild.textContent = GOMAS[a.goma].nombre.slice(0, 9);
+  X('#desg', 1 - a.desg); $('#desg b').style.background = GOMAS[a.goma].color; $('#lgoma').firstChild.textContent = `${GOMAS[a.goma].nombre} ${Math.round(a.temp)}°`; $('#lgoma').className = a.temp > 118 ? 'cal' : a.temp < 76 ? 'fri' : '';
   $('#vueltaN').textContent = ses.tipo === 'q' ? (a.vuelta < 0 ? 'Aproximación' : `Vuelta ${Math.min(2, a.vuelta + 1)} de 2`) : `Vuelta ${lim(a.vuelta + 1, 1, ses.vueltas)} de ${ses.vueltas}`;
   $('#tiempos').innerHTML = `${a.vuelta >= 0 ? fT(a.tVuelta).slice(0, -2) : '0:00.0'}${a.valida ? '' : ' (anulada)'}${a.ultima ? `<br>Última ${fT(a.ultima)}` : ''}${a.mejor ? `<br>Mejor ${fT(a.mejor)}` : ''}${a.sancion ? `<br>Sanción +${a.sancion} s` : ''}`;
   $('#clima').textContent = c.agua > .84 ? 'Muy mojada' : c.agua > .3 ? 'Mojada' : c.agua > .08 ? 'Húmeda' : 'Pista seca';
@@ -203,7 +212,7 @@ function eventos() {
   const c = ses.car; for (const e of c.eventos.splice(0)) {
     if (e.tipo === 'luz') { document.querySelectorAll('#semaforo i').forEach((x, i) => x.classList.toggle('on', i < c.luces)); if (c.luces) son.pip(); }
     else if (e.tipo === 'largada') { $('#semaforo').hidden = true; son.pip(1180, .35); avisar(c.antes ? 'Patinaste al largar' : '¡Largaron!'); }
-    else if (e.tipo === 'golpe') { son.golpe(e.fuerza); ses.sac = Math.min(1, e.fuerza * .05); }
+    else if (e.tipo === 'golpe') { son.golpe(e.fuerza); ses.mundo.chispas(yo(), Math.min(40, 8 + e.fuerza * 3 | 0), Math.sign(yo().lat)); ses.sac = Math.min(1, e.fuerza * .05); }
     else if (e.tipo === 'vuelta') { if (e.t) avisar(e.valida ? `Vuelta: ${fT(e.t)}` : 'Vuelta anulada', !e.valida); if (ses.tipo === 'r' && c.op.vueltas - yo().vuelta === 1 && !yo().fin) avisar('Última vuelta'); }
     else if (e.texto) avisar(e.texto, e.tipo === 'sancion' || e.tipo === 'dano' || e.tipo === 'abandono');
     if (e.tipo === 'box' || e.tipo === 'fin') pintarGomas();
@@ -225,29 +234,31 @@ function cuadro(t) {
   if (estado === 'pista') {
     acum += dt; const m = mando(); while (acum >= H) { ses.car.paso(H, m); acum -= H; } eventos();
     const a = yo(); if (a.fin || a.abandono) { ses.fin += dt; if (ses.fin > 3.2) { ses.tipo === 'q' ? finClasif() : resultados(); return; } }
-    pintarHud(dt); son.motor(a.rpm || .2, a.acel, a.v, a.box ? 0 : a.derrape, ses.car.lluvia);
+    pintarHud(dt); son.motor(a.rpm || .2, a.acel, a.v, a.box ? 0 : Math.max(a.derrape, a.bloqueo || a.patina ? .14 : 0), ses.car.lluvia, a.marcha, a.vib);
   }
   if (ses.car) dibujar(estado === 'pista' ? dt : 0, acum / H); else vista(t);
 }
 function vista(t) { // sobrevuelo mientras se muestran las pantallas previas
-  const P = ses.P, p = P.pos(P.L - 60 - 40 * Math.sin(t * .0001), 0), q = P.pos(P.L + 90, 0); marco(); cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(p.x, p.z + 9, -p.y); cam.lookAt(q.x, q.z, -q.y); ses.mundo.animar(.016, cam, { lluvia: ses.clima === 'lluvia' ? .85 : 0, agua: ses.clima === 'lluvia' ? .85 : 0 }, [], t); ren.render(ses.mundo.escena, cam);
+  const P = ses.P, p = P.pos(P.L - 60 - 40 * Math.sin(t * .0001), 0), q = P.pos(P.L + 90, 0); marco(); cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(p.x, p.z + 9, -p.y); cam.lookAt(q.x, q.z, -q.y); ses.mundo.animar(.016, cam, { lluvia: ses.clima === 'lluvia' ? .85 : 0, agua: ses.clima === 'lluvia' ? .85 : 0 }, [], innerHeight * pr); pintar(ses.mundo.escena);
 }
 function marco() { ren.setViewport(0, 0, innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; }
 function dibujar(dt, f) {
-  if (dt) { fps += (1 / dt - fps) * .03; if ((tCal += dt) > 3) { tCal = 0; const n = fps < 42 ? Math.max(.7, pr * .82) : fps > 57 ? Math.min(prMax, pr * 1.1) : pr; if (n !== pr) { pr = n; ren.setPixelRatio(pr); medir(); } } }
+  if (dt) { fps += (1 / dt - fps) * .03; if ((tCal += dt) > 3) { tCal = 0; const n = fps < 42 ? Math.max(.7, pr * .82) : fps > 57 ? Math.min(prMax, pr * 1.1) : pr; if (cfg.grafica === 'auto' && nivel && fps < 40 && pr <= .72) { ses.lento = (ses.lento || 0) + 1; if (ses.lento > 1) { ses.lento = 0; nivel--; guardar('gp26-nivel', nivel); if (!nivel) ses.mundo.sol.castShadow = false; else post.liberar(); } } else ses.lento = 0;
+    if (n !== pr) { pr = n; ren.setPixelRatio(pr); medir(); } } }
   const P = ses.P, ju = yo(); let jx, jy, jz, jr;
   for (const a of ses.car.autos) {
     const g = ses.m3.get(a), x = a.px + (a.x - a.px) * f, y = a.py + (a.y - a.py) * f, z = a.pz + (a.z - a.pz) * f, r = a.pr + ang(a.r - a.pr) * f, j = mod(a.i + 1, P.n), k = mod(a.i - 1, P.n);
-    g.position.set(x, z, -y); const pe = Math.atan2(P.z[j] - P.z[k], 2 * P.ds) * Math.cos(r - P.rumbo[a.i]); g.rotation.set(lim(a.giro * a.v * .0005, -.03, .03), r, pe - (a.frenando ? .008 : 0)); g.goma(GOMAS[a.goma].color); g.poner(a, dt);
+    g.position.set(x, z, -y); const pe = Math.atan2(P.z[j] - P.z[k], 2 * P.ds) * Math.cos(r - P.rumbo[a.i]); const ac = a.ax || 0; a.cab = (a.cab || 0) + (lim(ac * .00035, -.017, .009) - (a.cab || 0)) * (1 - Math.exp(-dt * 9)); a.rol = (a.rol || 0) + (lim(a.giro * a.v * .0005, -.026, .026) - (a.rol || 0)) * (1 - Math.exp(-dt * 9));
+    g.rotation.set(a.rol, r, pe + a.cab); g.goma(GOMAS[a.goma].color); g.poner(a, dt, ses.car.agua); g.lejos(a !== ju && (a.x - ju.x) ** 2 + (a.y - ju.y) ** 2 > (nivel ? 2500 : 700));
     if (a === ju) { jx = x; jy = y; jz = z; jr = r; }
   }
   marco(); const v = ju.v, kv = lim(v / 90, 0, 1); ses.camR ??= jr; ses.camR += ang(jr - ses.camR) * (1 - Math.exp(-dt * 7)); ses.sac = (ses.sac || 0) * Math.exp(-dt * 6);
-  const s = ses.sac * .35 + kv * kv * .012, sx = (Math.random() - .5) * s, sy = (Math.random() - .5) * s, vertical = innerHeight > innerWidth;
+  const s = ses.sac * .35 + kv * kv * .01 + (ju.vib ? .035 * Math.min(1, v / 40) : 0), sx = (Math.random() - .5) * s, sy = (Math.random() - .5) * s, vertical = innerHeight > innerWidth;
   if (camara === 2) { const c = Math.cos(jr), q = Math.sin(jr); vA.set(jx - c * .35, jz + 1.22 + sy * .5, -(jy - q * .35)); const p = P.lin(P.z, ju.s + 30); vB.set(jx + c * 30, p + .35, -(jy + q * 30)); cam.fov = (vertical ? 84 : 68) + kv * 10; }
   else { const D = camara ? 5.6 : 7.6, h = camara ? 1.75 : 2.5, c = Math.cos(ses.camR), q = Math.sin(ses.camR), zc = P.lin(P.z, ju.s - D); vA.set(jx - c * D + sx, Math.max(zc, jz - 1) + h + sy, -(jy - q * D)); vB.set(jx + c * 9, P.lin(P.z, ju.s + 9) + .7, -(jy + q * 9)); cam.fov = (vertical ? 74 : 58) + kv * 16; }
   cam.position.copy(vA); cam.lookAt(vB); if (tactil) cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (vertical ? .1 : .13), innerWidth, innerHeight); else cam.updateProjectionMatrix();
-  ses.mundo.animar(dt, cam, ses.car, ses.car.autos); ren.render(ses.mundo.escena, cam);
+  ses.mundo.animar(dt, cam, ses.car, ses.car.autos, innerHeight * pr); pintar(ses.mundo.escena, camara === 2 ? kv * .5 : kv);
 }
 document.fonts?.load('800 40px "Saira Condensed"').catch(() => { }).finally(() => { claveExh = ''; if (estado === 'menu') exhibir(); });
 pintarMenu(); requestAnimationFrame(cuadro);
-window.__juego = { get ses() { return ses; }, get estado() { return estado; }, get fps() { return fps; }, set camara(v) { camara = v; } };
+window.__juego = { get ses() { return ses; }, get estado() { return estado; }, get fps() { return fps; }, get nivel() { return nivel; }, ren, foto(x, y, z, a, b, c, f = 50) { cam.clearViewOffset(); cam.fov = f; marco(); cam.updateProjectionMatrix(); cam.position.set(x, z, -y); cam.lookAt(a, c, -b); ses.mundo.animar(0, cam, ses.car || { lluvia: 0, agua: 0 }, []); pintar(ses.mundo.escena); return ren.domElement.toDataURL('image/jpeg', .9); }, set camara(v) { camara = v; } };

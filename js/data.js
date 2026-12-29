@@ -30,38 +30,34 @@ export const EQUIPOS = [
 
 // Cinco circuitos en el orden del calendario 2026.
 // inicio: distancia (m) de la línea de meta sobre el trazado original. ancho: media calzada (m).
-// alturas: [distancia original, metros]. Son aproximadas: la fuente del trazado no trae relieve.
+// alturas (solo Mónaco): [distancia original, metros], aproximadas. Los demás usan relieve medido (relieve-data.js).
 // boxes: metros respecto de la meta donde empieza y termina la calle de boxes; lado 1 = izquierda, -1 = derecha.
 export const CIRCUITOS = [
   { id: 'suzuka', nombre: 'Suzuka', gp: 'Gran Premio de Japón', lugar: 'Suzuka, Japón', largo: 5807, curvas: 18,
     nota: 'El único en forma de ocho. Las eses exigen ritmo y precisión.',
-    inicio: 0, ancho: 6, escape: 13, sigma: 7, lado: -1, boxes: [-245, 215], ambiente: 'bosque', lluvia: .3,
-    alturas: [[0, 6], [420, 0], [850, 8], [1330, 20], [1800, 27], [2080, 20], [2254, 9], [2450, 9], [2700, 14], [3100, 20], [3650, 24], [4150, 14], [4634, 18.5], [4900, 16], [5170, 15], [5500, 9]] },
+    inicio: 0, ancho: 6, escape: 20, sigma: 7, lado: -1, boxes: [-245, 215], ambiente: 'bosque', lluvia: .3 },
   { id: 'monaco', nombre: 'Mónaco', gp: 'Gran Premio de Mónaco', lugar: 'Montecarlo, Mónaco', largo: 3337, curvas: 19,
     nota: 'Angosto y entre muros: cualquier error termina en la barrera.',
     inicio: 2440, ancho: 5.2, escape: 1.7, sigma: 4, lado: -1, boxes: [-215, 135], ambiente: 'ciudad', lluvia: .2, urbano: true, tunel: [630, 1000],
     alturas: [[0, 42], [160, 38], [380, 26], [560, 13], [800, 8], [1200, 4], [1600, 4], [2000, 4], [2440, 6], [2640, 8], [2900, 26], [3150, 40]] },
   { id: 'monza', nombre: 'Monza', gp: 'Gran Premio de Italia', lugar: 'Monza, Italia', largo: 5793, curvas: 11,
     nota: 'El templo de la velocidad: rectas largas y frenadas fuertes.',
-    inicio: 0, ancho: 5.8, escape: 14, sigma: 5, lado: -1, boxes: [-245, 250], ambiente: 'bosque', lluvia: .2,
-    alturas: [[0, 4], [650, 4], [1300, 8], [1840, 11], [2230, 13], [2570, 10], [3150, 2], [3650, 7], [4300, 5], [4900, 3]] },
+    inicio: 0, ancho: 5.8, escape: 20, sigma: 5, lado: -1, boxes: [-245, 250], ambiente: 'bosque', lluvia: .2 },
   { id: 'interlagos', nombre: 'Interlagos', gp: 'Gran Premio de São Paulo', lugar: 'São Paulo, Brasil', largo: 4309, curvas: 15,
     nota: 'Corto, con desniveles y clima imprevisible. Se gira a la izquierda.',
-    inicio: 0, ancho: 6, escape: 12, sigma: 5, lado: 1, boxes: [-250, 190], ambiente: 'pradera', lluvia: .45,
-    alturas: [[0, 40], [240, 38], [420, 31], [700, 27], [1250, 18], [1450, 9], [1950, 22], [2300, 24], [2480, 15], [2740, 20], [2990, 8], [3220, 2], [3600, 12], [4000, 30]] },
+    inicio: 0, ancho: 6, escape: 18, sigma: 5, lado: 1, boxes: [-250, 190], ambiente: 'pradera', lluvia: .45 },
   { id: 'vegas', nombre: 'Las Vegas', gp: 'Gran Premio de Las Vegas', lugar: 'Nevada, Estados Unidos', largo: 6201, curvas: 17,
     nota: 'De noche y a fondo por el Strip, con muros a los costados.',
-    inicio: 0, ancho: 6.6, escape: 2.6, sigma: 6, lado: 1, boxes: [-222, 72], ambiente: 'noche', lluvia: .05, urbano: true,
-    alturas: [[0, 3], [1500, 4], [3000, 2], [4600, 3]] },
+    inicio: 0, ancho: 6.6, escape: 2.6, sigma: 6, lado: 1, boxes: [-222, 72], ambiente: 'noche', lluvia: .05, urbano: true },
 ];
 
 // agarre: en seco y nuevo. vida: proporción de la carrera que dura.
 export const GOMAS = {
-  blando: { nombre: 'Blando', letra: 'S', color: '#e8202e', agarre: 1.000, vida: .50 },
-  medio: { nombre: 'Medio', letra: 'M', color: '#ffd21f', agarre: .982, vida: .78 },
-  duro: { nombre: 'Duro', letra: 'H', color: '#f2f2f2', agarre: .965, vida: 1.15 },
-  inter: { nombre: 'Intermedio', letra: 'I', color: '#3bb54a', agarre: .88, vida: .9 },
-  lluvia: { nombre: 'Lluvia', letra: 'W', color: '#2d7de0', agarre: .78, vida: 1 },
+  blando: { nombre: 'Blando', letra: 'S', color: '#e8202e', agarre: 1.000, vida: .50, calor: 1.25 },
+  medio: { nombre: 'Medio', letra: 'M', color: '#ffd21f', agarre: .982, vida: .78, calor: 1 },
+  duro: { nombre: 'Duro', letra: 'H', color: '#f2f2f2', agarre: .965, vida: 1.15, calor: .8 },
+  inter: { nombre: 'Intermedio', letra: 'I', color: '#3bb54a', agarre: .88, vida: .9, calor: 1.05 },
+  lluvia: { nombre: 'Lluvia', letra: 'W', color: '#2d7de0', agarre: .78, vida: 1, calor: 1.05 },
 };
 export const PUNTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const DIFICULTAD = {

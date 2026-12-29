@@ -1,5 +1,5 @@
 // Sonido sintetizado: motor, viento, derrape, golpes. Se inicia con el primer clic.
-let ctx, m = {}, mudo = false;
+let ctx, m = {}, mudo = false, mar = 1, corte = 0;
 export function iniciarAudio() {
   if (ctx) { ctx.resume?.(); return; }
   try {
@@ -8,12 +8,12 @@ export function iniciarAudio() {
     m.o = [['sawtooth', 1, .5], ['square', .5, .28], ['sawtooth', 1.503, .22]].map(([t, k, v]) => { const o = ctx.createOscillator(), q = ctx.createGain(); o.type = t; q.gain.value = v; o.connect(q).connect(f); o.start(); return [o, k]; });
     const b = m.b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ruido = (tipo, fr, q) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = b; s.loop = true; fl.type = tipo; fl.frequency.value = fr; fl.Q.value = q; a.gain.value = 0; s.connect(fl).connect(a).connect(out); s.start(); return a; };
-    m.viento = ruido('lowpass', 700, .5); m.der = ruido('bandpass', 1900, 3);
+    m.viento = ruido('lowpass', 700, .5); m.der = ruido('bandpass', 1900, 3); m.pia = ruido('lowpass', 130, 6);
   } catch { ctx = null; }
 }
-export function motor(rpm, acel, v, derrape, agua) {
-  if (!ctx) return; const t = ctx.currentTime, s = (p, x) => p.setTargetAtTime(x, t, .03);
-  s(m.out.gain, mudo ? 0 : .32); for (const [o, k] of m.o) s(o.frequency, (90 + rpm * 330) * k); s(m.f.frequency, 500 + rpm * 1800 + acel * 1500); s(m.g.gain, .16 + .2 * acel);
+export function motor(rpm, acel, v, derrape, agua, marcha = 1, vib = 0) {
+  if (!ctx) return; const t = ctx.currentTime; if (marcha !== mar) { corte = t + (marcha > mar ? .05 : .09); if (marcha < mar) rpm = Math.min(1, rpm + .25); mar = marcha; } const s = (p, x) => p.setTargetAtTime(x, t, .03);
+  s(m.out.gain, mudo ? 0 : .32); for (const [o, k] of m.o) s(o.frequency, (90 + rpm * 330) * k); s(m.f.frequency, 500 + rpm * 1800 + acel * 1500); s(m.g.gain, t < corte ? .03 : .16 + .2 * acel); s(m.pia.gain, vib ? Math.min(1.4, v / 40) * vib : 0);
   s(m.viento.gain, Math.min(.35, v / 260) + agua * .08); s(m.der.gain, Math.min(.3, Math.max(0, derrape - .05) * 3));
 }
 export function silencio() { if (ctx) m.out.gain.setTargetAtTime(0, ctx.currentTime, .08); }
