@@ -23,12 +23,15 @@
     <div id="vel"><strong>0</strong><span>km/h</span><em>N</em></div>
     <label>Energía<div class="barra" id="bat"><b></b></div></label>
     <label id="lgoma">Goma<div class="barra" id="desg"><b></b></div></label>
+    <label id="lagarre">Agarre<div class="barra" id="agarre"><b></b></div></label>
     <label id="ldano">Daño<div class="barra" id="dano"><b></b></div></label>
   </div>
   <div id="pbox"><button id="bbox" type="button">Boxes</button><div id="gomas"></div></div>
-  <div id="bots"><button id="bcam" type="button">Cámara</button><button id="brep" type="button">Reponer</button><button id="bpau" type="button">Pausa</button></div>
+  <div id="bots"><button id="batras" type="button" hidden>Volver atrás</button><button id="bcam" type="button">Cámara</button><button id="brep" type="button">Reponer</button><button id="bpau" type="button">Pausa</button></div>
   <div id="muro" hidden></div>
   <div id="tactil" hidden>
+    <div id="volante" role="slider" aria-label="Volante: deslizá a los lados" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span><i></i></span></div>
+    <button data-m="baja" type="button" aria-label="Bajar marcha">−</button><button data-m="sube" type="button" aria-label="Subir marcha">+</button>
     <button data-m="izq" type="button" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></button><button data-m="der" type="button" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button>
     <button data-m="impulso" type="button">Impulso</button><button data-m="freno" type="button">Freno</button><button data-m="acel" type="button">Acelerar</button>
   </div>

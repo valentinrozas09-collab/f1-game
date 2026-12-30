@@ -18,14 +18,22 @@ npm start
 
 Después, abrir http://localhost:8080. También se puede subir la carpeta tal cual a cualquier hosting estático.
 
-| Acción | Teclas |
-|---|---|
-| Doblar, acelerar, frenar | Flechas o WASD |
-| Impulso | Espacio |
-| Pedir boxes / elegir goma | B / 1 a 5 |
-| Cámara, volver a la pista, sonido, pausa | C, R, M, Esc |
+| Acción | Teclado | Mando |
+|---|---|---|
+| Doblar, acelerar, frenar | Flechas o WASD | Palanca, RT, LT |
+| Impulso | Espacio | A |
+| Volver atrás | Z o Retroceso | B |
+| Bajar y subir marcha (cambios manuales) | Q, E | LB, RB |
+| Pedir boxes / elegir goma | B / 1 a 5 | X |
+| Cámara, reponer, sonido, pausa | C, R, M, Esc | Y, Select, –, Start |
 
-En **Carrera** se eligen las ayudas (freno, dirección, acelerador, tracción y ABS, trazada) y la calidad gráfica.
+En el celular se dobla deslizando el pulgar, con botones o inclinando el teléfono.
+
+**Controles** (en el menú y en la pausa) tiene sensibilidad, suavidad, fuerza de frenos, zona muerta, cambios manuales, vibración, movimiento de cámara y cambio de teclas, con una barra para probarlos. Todo queda guardado en el navegador.
+
+**Ayudas de manejo:** freno, dirección, acelerador, tracción con ABS y trazada, cada una en tres niveles (nada, poca, mucha). La trazada cambia de color según tu velocidad: roja donde hay que frenar.
+
+**Señales del límite:** las gomas chirrían, el mando vibra, la cámara se mueve y la barra de Agarre se vacía antes de que el auto se vaya. **Volver atrás** hace retroceder la carrera hasta 10 segundos; no está en el modo carrera.
 
 ## Modo carrera
 
@@ -66,6 +74,7 @@ El auto del jugador usa un modelo de dos ejes con deriva de neumáticos, transfe
 - `js/track.js`: geometría de la pista, superficies y trazada ideal.
 - `js/sim.js`: física, rivales, boxes, clima y reglas.
 - `js/gestion.js`: modelo del modo carrera (economía, desarrollo, mercado y temporadas), sin pantalla. `js/oficina.js`: sus pantallas. `js/muro.js`: órdenes durante la carrera. `js/partida.js`: copia de la partida.
+- `js/controles.js`: teclado, mando, pantalla táctil y sus ajustes.
 - `js/car3d.js`, `js/world3d.js`, `js/efectos.js`, `js/texturas.js`: gráficos. `texturas/`: fotos de materiales, que se bajan solo en calidad alta; `tools/texturas.py` las prepara; `tools/arboles.py` y `tools/ramas.cjs` arman la hoja de ramas y cortezas, y `tools/fachadas.py`, la de ventanas y vidrios. `js/libreas.js`: los colores y el dibujo de cada equipo, y los de la escudería propia. La fibra de carbono, las gomas, los nombres de los patrocinadores, las llantas, el público, los muros y el interior de los boxes se dibujan por código. En calidad baja, o si las fotos no se pueden bajar, los árboles y las fachadas también. El diseño de los cascos es inventado. `js/borde.js`: árboles, pasto, público y banderas junto a la pista. `js/optimo.js`: dibuja lo mismo con menos trabajo (en calidad alta, los árboles a más de unos 95 m son una imagen precalculada del mismo árbol; se descarta lo que la cámara no ve y se agrupan las piezas fijas). `js/main.js`: menús, controles y pantalla.
 - `mapas/*.json`: entorno de cada circuito. `js/relieve-data.js`: alturas de la pista.
 - `tools/build-circuits.mjs` genera `js/circuits-data.js`. Los mapas salen de `tools/descargar-overture.py`, `tools/descargar-relieve.py` y `tools/build-mapas.py`, en ese orden.

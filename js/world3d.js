@@ -1,6 +1,6 @@
 // Escenario 3D: relieve, pista, muros, edificios y ambientación propia de cada circuito.
 import * as THREE from '../vendor/three.module.min.js';
-import { abrir } from './track.js';
+import { abrir, agarreTotal, MU } from './track.js';
 import { crearCielo, crearParticulas, crearHuellas } from './efectos.js';
 import { lienzo, LETRA, ruido, fachada, grietas, publico, olas, foto, GLSL_FOTO, hojas, vidriera, interior, RAMAS } from './texturas.js';
 import { Vivas, fotografiar, lejanos, conCambio, enCuadros, congelar } from './optimo.js';
@@ -392,9 +392,13 @@ export function crearMundo(P, mapa, ren, { lluvia = false, bajo = false, trazada
   inst(gCa, enMetros(new THREE.MeshLambertMaterial()), cajas, true);
 
   // --- Ayuda: trazada ideal ---
-  const col = i => { const j = mod(i, n), d = P.vref[mod(j + 3, n)] - P.vref[j]; return d < -1.1 ? [1, .06, .04] : d < -.25 || P.vref[j] < P.vref[mod(j + 12, n)] - 60 ? [1, .6, .03] : [.05, .75, .2]; };
+  // Cada punto guarda la velocidad máxima a la que se puede pasar por ahí frenando a tiempo para lo que viene; el color compara eso con la del auto.
+  const vMax = P.vref.map(v => v * .97); for (let i = n * 2 - 1; i >= 0; i--) { const j = i % n, v = vMax[(j + 1) % n]; vMax[j] = Math.min(vMax[j], Math.sqrt(v * v + 2 * .52 * agarreTotal(MU, v) * ds)); }
   const tG = T(lienzo(32, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 26); g.lineTo(w / 2, 50); g.lineTo(w, 26); g.lineTo(w, 8); g.lineTo(w / 2, 32); g.lineTo(0, 8); g.fill(); }));
-  const guia = cinta(0, n, i => { const j = mod(i, n), l = P.linea[j]; return [V(i, l + .4, Z(i) + .025), V(i, l - .4, Z(i) + .025)]; }, new THREE.MeshBasicMaterial({ map: tG, vertexColors: true, transparent: true, forceSinglePass: true, opacity: .6, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 4, i => { const c = col(i); return { color: [...c, ...c] }; }); guia.visible = trazada; guia.renderOrder = 2;
+  const uGuia = { v: { value: 0 }, solo: { value: 0 } }, mGuia = new THREE.MeshBasicMaterial({ map: tG, transparent: true, forceSinglePass: true, toneMapped: false, opacity: .8, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  mGuia.onBeforeCompile = s => { s.uniforms.uV = uGuia.v; s.uniforms.uSolo = uGuia.solo; s.vertexShader = 'attribute float vm;varying float vVm;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvVm=vm;'); s.fragmentShader = 'uniform float uV,uSolo;varying float vVm;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    float q=uV/max(vVm,1.),am=smoothstep(.93,.98,q);diffuseColor.rgb*=mix(mix(vec3(.01,.62,.12),vec3(1.,.5,0.),am),vec3(1.,.02,.01),smoothstep(1.,1.06,q));diffuseColor.a*=mix(1.,am,uSolo);`); };
+  const guia = cinta(0, n, i => { const j = mod(i, n), l = P.linea[j]; return [V(i, l + .4, Z(i) + .025), V(i, l - .4, Z(i) + .025)]; }, mGuia, 4, i => { const v = vMax[mod(i, n)]; return { vm: [v, v] }; }); guia.userData.u = uGuia; guia.visible = !!trazada; guia.renderOrder = 2;
 
   // --- Lluvia, partículas y huellas ---
   const NG = bajo ? 700 : 1800, pl = new Float32Array(NG * 6), gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.BufferAttribute(pl, 3)); const go = Array.from({ length: NG }, () => [Math.random() * 40 - 20, Math.random() * 16, Math.random() * 40 - 20]);
